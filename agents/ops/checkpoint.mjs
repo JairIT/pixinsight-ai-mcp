@@ -10,7 +10,7 @@ const DEFAULT_CHECKPOINT_DIR = path.join(home, '.pixinsight-mcp', 'checkpoints')
  *
  * @param {object} ctx        - Bridge context with pjsr(), send(), listImages(), log()
  * @param {string} stepId     - Checkpoint step identifier (e.g. 'sxt', 'stretch')
- * @param {object} liveImages - Map of branch → viewId (e.g. { main: 'M81', stars: 'M81_stars', ha: 'Ha_work', lum: 'L_work' })
+ * @param {object} liveImages - Map of branch â†’ viewId (e.g. { main: 'M81', stars: 'M81_stars', ha: 'Ha_work', lum: 'L_work' })
  * @param {object} [opts]
  * @param {string} [opts.checkpointDir] - Override the default checkpoint directory
  * @returns {object} manifest  - The saved manifest { stepId, timestamp, images }
@@ -27,10 +27,10 @@ export async function saveCheckpoint(ctx, stepId, liveImages, opts = {}) {
     const r = await ctx.pjsr(`
       var w = ImageWindow.windowById('${viewId}');
       if (w.isNull) throw new Error('View not found: ${viewId}');
-      var p = '${filePath.replace(/'/g, "\\'")}';
+      var p = '${filePath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
       if (File.exists(p)) File.remove(p);
       w.saveAs(p, false, false, false, false);
-      // saveAs may rename view to match filename — rename back to original
+      // saveAs may rename view to match filename â€” rename back to original
       if (w.mainView.id !== '${viewId}') {
         w.mainView.id = '${viewId}';
       }
@@ -56,7 +56,7 @@ export async function saveCheckpoint(ctx, stepId, liveImages, opts = {}) {
  * @param {string} stepId - Checkpoint step identifier to restore
  * @param {object} [opts]
  * @param {string} [opts.checkpointDir] - Override the default checkpoint directory
- * @returns {object} liveImages - Restored map of branch → viewId
+ * @returns {object} liveImages - Restored map of branch â†’ viewId
  */
 export async function loadCheckpoint(ctx, stepId, opts = {}) {
   const checkpointDir = opts.checkpointDir || DEFAULT_CHECKPOINT_DIR;

@@ -64,7 +64,7 @@ export async function generateDiagnosticViews(ctx, viewId, outputDir, opts = {})
       R.interpolation = Resample.prototype.MitchellNetravaliFilter;
       R.executeOn(tmp.mainView);
     }
-    var p = '${overviewPath.replace(/'/g, "\\'")}';
+    var p = '${overviewPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
     if (File.exists(p)) File.remove(p);
     tmp.saveAs(p, false, false, false, false);
     tmp.forceClose();
@@ -86,7 +86,7 @@ export async function generateDiagnosticViews(ctx, viewId, outputDir, opts = {})
     tmp.mainView.image.assign(img);
     img.resetSelections();
     tmp.mainView.endProcess();
-    var p = '${centerPath.replace(/'/g, "\\'")}';
+    var p = '${centerPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
     if (File.exists(p)) File.remove(p);
     tmp.saveAs(p, false, false, false, false);
     tmp.forceClose();
@@ -106,7 +106,7 @@ export async function generateDiagnosticViews(ctx, viewId, outputDir, opts = {})
     tmp.mainView.image.assign(img);
     img.resetSelections();
     tmp.mainView.endProcess();
-    var p = '${cornerPath.replace(/'/g, "\\'")}';
+    var p = '${cornerPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
     if (File.exists(p)) File.remove(p);
     tmp.saveAs(p, false, false, false, false);
     tmp.forceClose();
@@ -143,7 +143,7 @@ export async function generateDiagnosticViews(ctx, viewId, outputDir, opts = {})
     var HT = new HistogramTransformation;
     HT.H = [[0,0.5,1,0,1],[0,0.5,1,0,1],[0,0.5,1,0,1],[c0,m,1,0,1],[0,0.5,1,0,1]];
     HT.executeOn(tmp.mainView);
-    var p = '${bgStretchPath.replace(/'/g, "\\'")}';
+    var p = '${bgStretchPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
     if (File.exists(p)) File.remove(p);
     tmp.saveAs(p, false, false, false, false);
     tmp.forceClose();

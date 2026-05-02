@@ -49,7 +49,7 @@ const PERMS = [
   console.log('Opening R, V, B masters...');
   for (const [label, filePath] of Object.entries(FILES)) {
     console.log(`  Opening ${label}...`);
-    await pjsr(`var w=ImageWindow.open('${filePath.replace(/'/g, "\\'")}');if(w&&w.length>0)w[0].show();'ok';`);
+    await pjsr(`var w=ImageWindow.open('${filePath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}');if(w&&w.length>0)w[0].show();'ok';`);
   }
 
   // Get view IDs and close crop masks
@@ -149,7 +149,7 @@ const PERMS = [
     const jpgPath = path.join(outDir, `channel_test_${perm.label}.jpg`);
     const saveResult = await pjsr(`
       var w = ImageWindow.windowById('${testId}');
-      var p = '${jpgPath.replace(/'/g, "\\'")}';
+      var p = '${jpgPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
       if (File.exists(p)) File.remove(p);
       w.saveAs(p, false, false, false, false);
       w.forceClose();

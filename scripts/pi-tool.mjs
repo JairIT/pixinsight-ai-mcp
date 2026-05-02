@@ -69,7 +69,7 @@ async function run() {
     // --- Image management ---
     case 'clone_image': {
       await cloneImage(ctx, args.source_id, args.clone_id);
-      console.log(JSON.stringify({ ok: true, msg: `Cloned ${args.source_id} → ${args.clone_id}` }));
+      console.log(JSON.stringify({ ok: true, msg: `Cloned ${args.source_id} â†’ ${args.clone_id}` }));
       break;
     }
     case 'restore_from_clone': {
@@ -459,7 +459,7 @@ async function run() {
           R.interpolation = Resample.prototype.MitchellNetravaliFilter;
           R.executeOn(tmp.mainView);
         }
-        var p = '${previewPath.replace(/'/g, "\\'")}';
+        var p = '${previewPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
         if (File.exists(p)) File.remove(p);
         tmp.saveAs(p, false, false, false, false);
         tmp.forceClose();
@@ -475,7 +475,7 @@ async function run() {
       await ctx.pjsr(`
         var w = ImageWindow.windowById('${args.view_id}');
         if (w.isNull) throw new Error('View not found: ${args.view_id}');
-        var p = '${variantPath.replace(/'/g, "\\'")}';
+        var p = '${variantPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
         if (File.exists(p)) File.remove(p);
         w.saveAs(p, false, false, false, false);
         'OK';
@@ -493,7 +493,7 @@ async function run() {
       const variantPath = path.join(VARIANT_DIR, `${args.name}.xisf`);
       const targetId = args.target_id || args.name;
       const r = await ctx.pjsr(`
-        var wins = ImageWindow.open('${variantPath.replace(/'/g, "\\'")}');
+        var wins = ImageWindow.open('${variantPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}');
         if (!wins || wins.length === 0) throw new Error('Cannot open variant');
         var w = wins[0];
         w.mainView.id = '${targetId}';

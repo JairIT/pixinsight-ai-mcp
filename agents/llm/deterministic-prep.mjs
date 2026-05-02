@@ -1,5 +1,5 @@
 // ============================================================================
-// Deterministic Prep — No LLM involvement
+// Deterministic Prep â€” No LLM involvement
 //
 // Opens masters, aligns, combines RGB, runs the canonical linear sequence,
 // produces stable working assets. Zero LLM turns spent on file hygiene.
@@ -137,12 +137,12 @@ async function saveToCache(ctx, config, cacheKey, result, log) {
     await ctx.pjsr(`
       var w=ImageWindow.windowById('${viewId}');
       if(!w.isNull){
-        w.saveAs('${filePath.replace(/'/g, "\\'")}',false,false,false,false);
+        w.saveAs('${filePath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}',false,false,false,false);
         w.mainView.id='${viewId}';
       }
     `);
     files[viewId] = fileName;
-    log(`  Cached: ${viewId} → ${fileName}`);
+    log(`  Cached: ${viewId} â†’ ${fileName}`);
   }
 
   // Write metadata
@@ -165,13 +165,31 @@ async function saveToCache(ctx, config, cacheKey, result, log) {
  * @param {object} config - Pipeline config
  * @param {object} opts - { outputDir, log }
  */
+/**
+ * Sanitize a string into a valid PJSR view identifier.
+ * PJSR view IDs must match [A-Za-z_][A-Za-z0-9_]* — no spaces, dashes, dots,
+ * or unicode. Invalid chars are replaced with '_'; if the result starts with
+ * a digit, an underscore is prepended; if empty, returns 'Target'.
+ */
+function sanitizePjsrId(name) {
+  if (!name || typeof name !== 'string') return 'Target';
+  let s = name.trim().replace(/[^A-Za-z0-9_]/g, '_');
+  if (!s) return 'Target';
+  if (/^[0-9]/.test(s)) s = '_' + s;
+  return s;
+}
+
 export async function runDeterministicPrep(ctx, config, opts = {}) {
   const log = opts.log || console.log;
   const F = config.files;
-  const targetName = F.targetName || 'Target';
+  const rawTargetName = F.targetName || 'Target';
+  const targetName = sanitizePjsrId(rawTargetName);
+  if (targetName !== rawTargetName) {
+    log(`[PREP] Sanitized targetName: "${rawTargetName}" -> "${targetName}" (PJSR view IDs must be [A-Za-z_][A-Za-z0-9_]*)`);
+  }
   const hasL = !!(F.L?.trim());
   const hasHa = !!(F.Ha?.trim());
-  const outputDir = opts.outputDir || '/tmp/prep';
+  const outputDir = opts.outputDir || path.join(os.tmpdir(), 'prep');
   fs.mkdirSync(outputDir, { recursive: true });
 
   // Extract stretch parameters from processing profile (via brief)
@@ -184,14 +202,14 @@ export async function runDeterministicPrep(ctx, config, opts = {}) {
   log(`[PREP] Stretch targets from profile: RGB=${rgbTarget}, L=${lTarget.toFixed(2)}, Ha=${haTarget.toFixed(2)}, headroom=${headroom}`);
 
   // ========================================================================
-  // DISK SPACE CHECK — refuse to start if < 20 GB free
+  // DISK SPACE CHECK â€” refuse to start if < 20 GB free
   // ========================================================================
   try {
-    const dfOut = execSync('df -k /').toString();
-    const lines = dfOut.trim().split('\n');
-    const cols = lines[1].split(/\s+/);
-    const availKB = parseInt(cols[3], 10);
-    const availGB = availKB / 1024 / 1024;
+    // Cross-platform: fs.statfsSync works on Windows, macOS and Linux (Node 18.15+).
+    const probe = process.platform === 'win32' ? (os.homedir().slice(0, 3) || 'C:\\') : '/';
+    const stat = fs.statfsSync(probe);
+    const availBytes = Number(stat.bavail) * Number(stat.bsize);
+    const availGB = availBytes / (1024 ** 3);
     if (availGB < 5) {
       throw new Error(`Not enough disk space: ${availGB.toFixed(1)} GB free (minimum: 5 GB). Clean up ~/.pixinsight-mcp/runs/ or prep-cache.`);
     }
@@ -202,7 +220,7 @@ export async function runDeterministicPrep(ctx, config, opts = {}) {
   }
 
   // ========================================================================
-  // CACHE CHECK — skip all processing if inputs haven't changed
+  // CACHE CHECK â€” skip all processing if inputs haven't changed
   // ========================================================================
   const cacheKey = computeCacheKey(config, brief);
   log(`\n[PREP] Cache key: ${cacheKey}`);
@@ -221,7 +239,7 @@ export async function runDeterministicPrep(ctx, config, opts = {}) {
     if (cached.views.stars) log(`  Stars: ${cached.views.stars}`);
     return cached;
   }
-  log('[PREP] Cache MISS — running full prep...');
+  log('[PREP] Cache MISS â€” running full prep...');
 
   // Helper: run PJSR and abort on error
   async function pjsrOrDie(script, stepName) {
@@ -240,7 +258,7 @@ export async function runDeterministicPrep(ctx, config, opts = {}) {
   };
 
   // ========================================================================
-  // STEP 0: Close ALL open images — start clean
+  // STEP 0: Close ALL open images â€” start clean
   // ========================================================================
   log('\n[PREP] Step 0: Closing all open images...');
   const existingImgs = await ctx.listImages();
@@ -257,7 +275,7 @@ export async function runDeterministicPrep(ctx, config, opts = {}) {
   log('\n[PREP] Step 1: Opening masters...');
 
   // Apply channelSwap: remap which file goes to which RGB channel
-  // e.g. "RB,GB" means: swap R↔B then swap G↔B → net effect: R→G, G→B, B→R (BRV)
+  // e.g. "RB,GB" means: swap Râ†”B then swap Gâ†”B â†’ net effect: Râ†’G, Gâ†’B, Bâ†’R (BRV)
   let rPath = F.R, gPath = F.G, bPath = F.B;
   if (F.channelSwap) {
     const swaps = F.channelSwap.split(',').map(s => s.trim());
@@ -281,7 +299,7 @@ export async function runDeterministicPrep(ctx, config, opts = {}) {
 
   for (const m of masters) {
     if (!m.path?.trim()) continue;
-    log(`  Opening ${m.key}: ${path.basename(m.path)} → ${m.id}`);
+    log(`  Opening ${m.key}: ${path.basename(m.path)} â†’ ${m.id}`);
     const beforeOpen = (await ctx.listImages()).map(i => i.id);
     await ctx.send('open_image', '__internal__', { filePath: m.path });
     // Close crop masks and rename immediately (before opening next file)
@@ -326,15 +344,15 @@ export async function runDeterministicPrep(ctx, config, opts = {}) {
       const tmpTgt = path.join(tmpDir, `${m.id}.xisf`);
 
       // Save ref and target
-      await ctx.pjsr(`var w=ImageWindow.windowById('FILTER_R');w.saveAs('${tmpRef.replace(/'/g, "\\'")}',false,false,false,false);if(w.mainView.id!=='FILTER_R')w.mainView.id='FILTER_R';'ok';`);
-      await ctx.pjsr(`var w=ImageWindow.windowById('${m.id}');w.saveAs('${tmpTgt.replace(/'/g, "\\'")}',false,false,false,false);if(w.mainView.id!=='${m.id}')w.mainView.id='${m.id}';'ok';`);
+      await ctx.pjsr(`var w=ImageWindow.windowById('FILTER_R');w.saveAs('${tmpRef.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}',false,false,false,false);if(w.mainView.id!=='FILTER_R')w.mainView.id='FILTER_R';'ok';`);
+      await ctx.pjsr(`var w=ImageWindow.windowById('${m.id}');w.saveAs('${tmpTgt.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}',false,false,false,false);if(w.mainView.id!=='${m.id}')w.mainView.id='${m.id}';'ok';`);
 
       // StarAlignment
       await ctx.pjsr(`
         var P=new StarAlignment;
-        P.referenceImage='${tmpRef.replace(/'/g, "\\'")}';P.referenceIsFile=true;
-        P.targets=[[true,true,'${tmpTgt.replace(/'/g, "\\'")}']];
-        P.outputDirectory='${tmpDir.replace(/'/g, "\\'")}';P.outputPrefix='aligned_';P.outputPostfix='';
+        P.referenceImage='${tmpRef.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';P.referenceIsFile=true;
+        P.targets=[[true,true,'${tmpTgt.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}']];
+        P.outputDirectory='${tmpDir.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';P.outputPrefix='aligned_';P.outputPostfix='';
         P.overwriteExistingFiles=true;P.onError=StarAlignment.prototype.Continue;
         P.useTriangles=true;P.polygonSides=5;P.sensitivity=0.50;P.noGUIMessages=true;
         P.distortionCorrection=false;P.generateDrizzleData=false;
@@ -361,7 +379,7 @@ export async function runDeterministicPrep(ctx, config, opts = {}) {
       }
     }
   } else {
-    log('  All dimensions match — no alignment needed');
+    log('  All dimensions match â€” no alignment needed');
   }
 
   // ========================================================================
@@ -380,8 +398,18 @@ export async function runDeterministicPrep(ctx, config, opts = {}) {
   const afterImgs = await ctx.listImages();
   const newColor = afterImgs.find(i => i.isColor && !beforeIds.includes(i.id)) || afterImgs.find(i => i.isColor);
   if (newColor) {
-    if (newColor.id !== targetName) {
-      await ctx.pjsr(`ImageWindow.windowById('${newColor.id}').mainView.id='${targetName}';`);
+    const fromId = sanitizePjsrId(newColor.id);
+    if (fromId !== newColor.id) {
+      log(`  WARN: ChannelCombination produced view "${newColor.id}" with invalid PJSR id chars. Using sanitized "${fromId}".`);
+    }
+    if (fromId !== targetName) {
+      // If a window already owns targetName, force-close it first to avoid id collision
+      await ctx.pjsr(`var ex=ImageWindow.windowById('${targetName}');if(!ex.isNull)ex.forceClose();`).catch(() => {});
+      const renameR = await ctx.pjsr(`var w=ImageWindow.windowById('${fromId}');if(w.isNull){'NOT_FOUND';}else{w.mainView.id='${targetName}';'OK';}`);
+      if (renameR.status === 'error' || renameR.result === 'NOT_FOUND') {
+        const views = afterImgs.map(v => v.id + '(' + (v.isColor?'color':'mono') + ')').join(', ');
+        throw new Error(`Failed to rename "${fromId}" -> "${targetName}". Open views: ${views}. Last result: ${JSON.stringify(renameR)}`);
+      }
     }
     log(`  Combined → ${targetName} (${newColor.width}x${newColor.height})`);
   } else {
@@ -423,7 +451,7 @@ export async function runDeterministicPrep(ctx, config, opts = {}) {
   // Try: 1) copy from R master, 2) if no valid WCS, plate solve with ImageSolver
   log('  Copy WCS from R master...');
   const wcsResult = await ctx.pjsr(`
-    var src=ImageWindow.open('${F.R.replace(/'/g, "\\'")}')[0];
+    var src=ImageWindow.open('${F.R.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}')[0];
     var tgt=ImageWindow.windowById('${targetName}');
     var hasWCS = false;
     if(!src.isNull&&!tgt.isNull){
@@ -443,7 +471,7 @@ export async function runDeterministicPrep(ctx, config, opts = {}) {
     hasWCS ? 'WCS_COPIED' : 'NO_WCS';
   `);
   const hasWCS = (wcsResult.outputs?.consoleOutput || '').includes('WCS_COPIED');
-  log('  ' + (hasWCS ? 'WCS copied from R master' : 'No WCS in R master — will plate solve'));
+  log('  ' + (hasWCS ? 'WCS copied from R master' : 'No WCS in R master â€” will plate solve'));
 
   if (!hasWCS) {
     // Plate solve using ImageSolver with coordinates from FITS headers
@@ -496,11 +524,11 @@ export async function runDeterministicPrep(ctx, config, opts = {}) {
 
   // Write curve data to temp file (too large for inline PJSR)
   const spccCurvesModule = await import('../../scripts/spcc-curves.mjs');
-  const spccDataPath = '/tmp/spcc-curves-prep.json';
+  const spccDataPath = path.join(os.tmpdir(), 'spcc-curves-prep.json');
   fs.writeFileSync(spccDataPath, JSON.stringify(spccCurvesModule.default));
 
   const spccR = await ctx.pjsr(`
-    var json=File.readLines('${spccDataPath}').join('');
+    var json=File.readLines('${spccDataPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}').join('');
     var c=JSON.parse(json);
     var P=new SpectrophotometricColorCalibration;
     P.applyCalibration=true;
@@ -528,13 +556,13 @@ export async function runDeterministicPrep(ctx, config, opts = {}) {
   log('  ' + spccOut);
   if (!spccOut.includes('SPCC_OK')) {
     // SPCC can fail when WCS/plate solve is missing (common with drizzled data).
-    // Fall through — the agent can handle color calibration manually, or
+    // Fall through â€” the agent can handle color calibration manually, or
     // BackgroundNeutralization below provides basic balance.
     log('  WARNING: SPCC failed (likely missing WCS). Falling back to background neutralization only.');
     log('  The agent can run run_spcc or manual color calibration later if needed.');
   }
 
-  // NXT linear (balanced — reduce noise while preserving faint detail)
+  // NXT linear (balanced â€” reduce noise while preserving faint detail)
   log('  NXT linear (0.30)...');
   await pjsrOrDie(`
     var P=new NoiseXTerminator;
@@ -551,7 +579,7 @@ export async function runDeterministicPrep(ctx, config, opts = {}) {
     P.executeOn(ImageWindow.windowById('${targetName}').mainView);
   `, 'BXT sharpen on RGB');
 
-  // SXT — extract stars from linear RGB
+  // SXT â€” extract stars from linear RGB
   log('  SXT (linear)...');
   await pjsrOrDie(`
     var P=new StarXTerminator;
@@ -583,12 +611,12 @@ export async function runDeterministicPrep(ctx, config, opts = {}) {
   result.stats.rgb = await getStats(ctx, targetName);
   log(`  RGB done: median=${result.stats.rgb.median.toFixed(4)}, max=${(result.stats.rgb.max||0).toFixed(4)}`);
 
-  // Save preview (use saveAs then restore view ID — saveAs changes it)
+  // Save preview (use saveAs then restore view ID â€” saveAs changes it)
   const rgbPreview = path.join(outputDir, 'base_rgb.jpg');
   await ctx.pjsr(`
     var w=ImageWindow.windowById('${targetName}');
     if(!w.isNull){
-      w.saveAs('${rgbPreview.replace(/'/g, "\\'")}',false,false,false,false);
+      w.saveAs('${rgbPreview.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}',false,false,false,false);
       w.mainView.id='${targetName}';
     }
   `);
@@ -604,7 +632,7 @@ export async function runDeterministicPrep(ctx, config, opts = {}) {
     log('  GC on L...');
     await runGC(ctx, 'FILTER_L');
 
-    // Background neutralization skipped for mono L — only meaningful on color images
+    // Background neutralization skipped for mono L â€” only meaningful on color images
 
     // BXT correct
     log('  BXT correct on L...');
@@ -657,7 +685,7 @@ export async function runDeterministicPrep(ctx, config, opts = {}) {
     await ctx.pjsr(`
       var w=ImageWindow.windowById('FILTER_L');
       if(!w.isNull){
-        w.saveAs('${lPreview.replace(/'/g, "\\'")}',false,false,false,false);
+        w.saveAs('${lPreview.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}',false,false,false,false);
         w.mainView.id='FILTER_L';
       }
     `);
@@ -671,7 +699,7 @@ export async function runDeterministicPrep(ctx, config, opts = {}) {
     const haIsStretched = !!(F.haIsStretched);
 
     if (haIsStretched && F.haIsStarless) {
-      // Ha is already stretched AND starless — crop to match RGB if needed, then use as-is
+      // Ha is already stretched AND starless â€” crop to match RGB if needed, then use as-is
       log('\n[PREP] Step 6: Ha already stretched + starless...');
 
       // Check if Ha needs cropping to match RGB dimensions
@@ -681,7 +709,7 @@ export async function runDeterministicPrep(ctx, config, opts = {}) {
       const rgbDim = rgbDimR.outputs?.consoleOutput;
 
       if (haDim !== rgbDim && haDim !== 'missing' && rgbDim !== 'missing') {
-        log(`  Ha (${haDim}) differs from RGB (${rgbDim}) — center-cropping Ha to match...`);
+        log(`  Ha (${haDim}) differs from RGB (${rgbDim}) â€” center-cropping Ha to match...`);
         const [rgbW, rgbH] = rgbDim.split('x').map(Number);
         await ctx.pjsr(`
           var w = ImageWindow.windowById('FILTER_Ha');
@@ -699,12 +727,12 @@ export async function runDeterministicPrep(ctx, config, opts = {}) {
         `);
         log(`  Ha cropped to match RGB`);
       } else {
-        log(`  Ha dimensions match RGB — no crop needed`);
+        log(`  Ha dimensions match RGB â€” no crop needed`);
       }
 
     } else if (haIsStretched) {
-      // Ha is already stretched (non-linear) — skip linear processing, just SXT
-      log('\n[PREP] Step 6: Ha already stretched — star removal only...');
+      // Ha is already stretched (non-linear) â€” skip linear processing, just SXT
+      log('\n[PREP] Step 6: Ha already stretched â€” star removal only...');
 
       log('  SXT on Ha (non-linear, unscreen)...');
       await pjsrOrDie(`
@@ -719,13 +747,13 @@ export async function runDeterministicPrep(ctx, config, opts = {}) {
       }
 
     } else {
-      // Ha is linear — full processing
+      // Ha is linear â€” full processing
       log('\n[PREP] Step 6: Linear processing on Ha...');
 
       log('  GC on Ha...');
       await runGC(ctx, 'FILTER_Ha');
 
-      // Background neutralization skipped for mono Ha — only meaningful on color images
+      // Background neutralization skipped for mono Ha â€” only meaningful on color images
 
       log('  BXT correct on Ha...');
       await pjsrOrDie(`
@@ -770,7 +798,7 @@ export async function runDeterministicPrep(ctx, config, opts = {}) {
   }
 
   // ========================================================================
-  // STEP 7: Star layer — deliver LINEAR to agent
+  // STEP 7: Star layer â€” deliver LINEAR to agent
   // ========================================================================
   // DO NOT stretch stars here. The agent's stretch_stars tool is designed for
   // linear input and handles pedestal clipping + MTF iterations properly.

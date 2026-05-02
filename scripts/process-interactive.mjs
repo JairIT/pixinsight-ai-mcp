@@ -106,7 +106,7 @@ async function saveJpeg(viewId, outputPath, isLinear) {
     HT.H = [[0,0.5,1,0,1],[0,0.5,1,0,1],[0,0.5,1,0,1],[c0,m,1,0,1],[0,0.5,1,0,1]];
     HT.executeOn(tmp.mainView);
     ` : ''}
-    var p = '${outputPath}';
+    var p = '${outputPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
     if (File.exists(p)) File.remove(p);
     tmp.saveAs(p, false, false, false, false);
     tmp.forceClose();
@@ -130,7 +130,7 @@ async function main() {
     case 'mem': {
       // Check PI memory via ps
       const { execSync } = await import('child_process');
-      const out = execSync("ps aux | grep 'PixInsight.app/Contents/MacOS/PixInsight' | grep -v grep | awk '{print $6}'").toString().trim();
+      const out = execSync('powershell -NoProfile -Command "[math]::Round((Get-Process PixInsight -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum / 1024)"').toString().trim();
       const kb = parseInt(out);
       const gb = (kb / 1024 / 1024).toFixed(2);
       console.log(`PixInsight memory: ${gb} GB (${kb} KB)`);

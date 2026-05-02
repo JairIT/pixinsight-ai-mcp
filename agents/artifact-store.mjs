@@ -83,7 +83,7 @@ export class ArtifactStore {
       await ctx.pjsr(`
         var w = ImageWindow.windowById('${viewId}');
         if (w.isNull) throw new Error('View not found: ${viewId}');
-        var p = '${xisfPath.replace(/'/g, "\\'")}';
+        var p = '${xisfPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
         if (File.exists(p)) File.remove(p);
         w.saveAs(p, false, false, false, false);
         if (w.mainView.id !== '${viewId}') w.mainView.id = '${viewId}';
@@ -103,9 +103,9 @@ export class ArtifactStore {
         tmp.mainView.beginProcess();
         tmp.mainView.image.assign(img);
         tmp.mainView.endProcess();
-        var dir = '${dir.replace(/'/g, "\\'")}';
+        var dir = '${dir.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
         if (!File.directoryExists(dir)) File.createDirectory(dir, true);
-        var p = '${previewPath.replace(/'/g, "\\'")}';
+        var p = '${previewPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
         if (File.exists(p)) File.remove(p);
         tmp.saveAs(p, false, false, false, false);
         tmp.forceClose();

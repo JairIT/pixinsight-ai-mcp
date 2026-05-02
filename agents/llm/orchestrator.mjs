@@ -14,10 +14,10 @@
 //   Default (API):  Uses LLMAgent with direct API calls (requires API key)
 //   --use-max:      Uses MaxAgent via `claude -p` subprocess (requires Max subscription)
 //
-// IMPORTANT — PixInsight bridge serialization:
+// IMPORTANT â€” PixInsight bridge serialization:
 //   There is a single PixInsight instance reachable via the file-based bridge
 //   (~/.pixinsight-mcp/bridge/). All agents share that one bridge context.
-//   Agents are run SEQUENTIALLY — never in parallel — to avoid command
+//   Agents are run SEQUENTIALLY â€” never in parallel â€” to avoid command
 //   collisions on the bridge. Even critic agents (which only measure, not
 //   process) run after the doer completes, so there is always exactly one
 //   caller at a time.
@@ -114,7 +114,7 @@ ${lines.join('\n')}
 }
 
 // ============================================================================
-// Live status file — written after every significant event
+// Live status file â€” written after every significant event
 // ============================================================================
 
 /**
@@ -138,7 +138,7 @@ function fmtTime(ms) {
 }
 
 // ============================================================================
-// Agent factory — creates the right agent type based on mode
+// Agent factory â€” creates the right agent type based on mode
 // ============================================================================
 
 /**
@@ -251,7 +251,7 @@ function parseArgs() {
 
 /**
  * Run a doer agent with critic as ADVISOR (not gatekeeper).
- * Single pass — no retries. Critic feedback is logged for provenance and next-run memory.
+ * Single pass â€” no retries. Critic feedback is logged for provenance and next-run memory.
  * Returns advisorFeedback for feed-forward to downstream stages.
  *
  * Supports both API mode (LLMAgent) and Max mode (MaxAgent) via the useMax flag.
@@ -262,7 +262,7 @@ async function runDoerWithCritics(ctx, store, brief, {
 }) {
   console.log(`\n  --- ${doerName} ---`);
 
-  // Build doer tools and prompt — pass promptOptions (including accumulated advisor feedback)
+  // Build doer tools and prompt â€” pass promptOptions (including accumulated advisor feedback)
   const doerTools = buildToolSet(doerName);
   const systemPrompt = doerPromptBuilder(brief, config, promptOptions || {});
 
@@ -292,10 +292,10 @@ Process the image view \`${targetViewId}\` according to the processing brief.
   }
 
   initialText += `\n\n### Diagnostic views attached
-1. Overview — full image resized
-2. Center 1:1 crop — subject detail quality
-3. Corner 1:1 crop — background quality
-4. Background-stretched — reveals faint gradients/structure`;
+1. Overview â€” full image resized
+2. Center 1:1 crop â€” subject detail quality
+3. Corner 1:1 crop â€” background quality
+4. Background-stretched â€” reveals faint gradients/structure`;
 
   // Inject winning parameters from previous runs so agents don't rediscover them
   const classification = brief.target?.classification || '';
@@ -309,7 +309,7 @@ Process the image view \`${targetViewId}\` according to the processing brief.
   // Update live status: doer starting
   const stageLabel = `Stage ${stageIndex}: ${doerName.replace(/_/g, ' ')}`;
   if (statusLines) {
-    statusLines.push(`## ${stageLabel} — running`);
+    statusLines.push(`## ${stageLabel} â€” running`);
     updateLiveStatus(store, statusLines);
     statusLines.pop();
   }
@@ -337,7 +337,7 @@ Process the image view \`${targetViewId}\` according to the processing brief.
     if (variants.length > 0) {
       const lastVariant = variants[variants.length - 1];
       console.log(`  Using last saved variant: ${lastVariant.viewId}`);
-      doerFinish = doerResult.finishResult = { type: 'finish', view_id: lastVariant.viewId, rationale: 'Budget exhausted — using last saved variant' };
+      doerFinish = doerResult.finishResult = { type: 'finish', view_id: lastVariant.viewId, rationale: 'Budget exhausted â€” using last saved variant' };
     }
   }
 
@@ -375,7 +375,7 @@ Stats: median=${finalStats.median.toFixed(6)}, max=${(finalStats.max ?? 0).toFix
 
 You are an ADVISOR, not a gatekeeper. The pipeline will proceed regardless.
 Provide 2-3 specific, actionable suggestions for improvement that the next run can use.
-Do NOT reject — just advise.`;
+Do NOT reject â€” just advise.`;
 
     const criticContent = buildPromptContent(useMax, criticText, criticImagePaths);
 
@@ -423,19 +423,19 @@ Do NOT reject — just advise.`;
   if (advisorFeedback && creativeAgents.includes(doerName)) {
     console.log(`  --- Refinement pass: applying advisor feedback ---`);
     if (statusLines) {
-      statusLines.push(`## ${stageLabel} — refinement pass`);
+      statusLines.push(`## ${stageLabel} â€” refinement pass`);
       updateLiveStatus(store, statusLines);
       statusLines.pop();
     }
 
-    const refinementText = `## Refinement pass — apply advisor feedback
+    const refinementText = `## Refinement pass â€” apply advisor feedback
 
 The advisor reviewed your work and has specific improvement suggestions:
 
 ${advisorFeedback}
 
 You have the same tools available. The image is in the state you left it.
-Apply the advisor's suggestions — focus on the TOP 1-2 most impactful changes.
+Apply the advisor's suggestions â€” focus on the TOP 1-2 most impactful changes.
 Clone before experimenting. Show a preview after each change.
 Call finish when done.`;
 
@@ -470,7 +470,7 @@ Call finish when done.`;
 
   // Update live status
   if (statusLines) {
-    statusLines.push(`## ${stageLabel} ✅ (${totalTurns} turns, ${fmtTime(totalElapsed)}${scoreStr}${refinementResult ? ' +refinement' : ''})`);
+    statusLines.push(`## ${stageLabel} âœ… (${totalTurns} turns, ${fmtTime(totalElapsed)}${scoreStr}${refinementResult ? ' +refinement' : ''})`);
     if (advisorFeedback) {
       statusLines.push(`> Advisor: ${advisorFeedback.slice(0, 200)}`);
     }
@@ -564,10 +564,10 @@ async function orchestrate() {
   if (opts.resume) {
     const lastStage = store.getLastCompletedStage();
     if (!lastStage) {
-      console.log('  No completed stages found — starting from scratch');
+      console.log('  No completed stages found â€” starting from scratch');
     } else {
       resumeFromStage = lastStage.stageIndex + 1;
-      console.log(`  Resuming from stage ${resumeFromStage} (last completed: stage ${lastStage.stageIndex} — ${lastStage.agentName})`);
+      console.log(`  Resuming from stage ${resumeFromStage} (last completed: stage ${lastStage.stageIndex} â€” ${lastStage.agentName})`);
 
       // Wait for PixInsight to be ready
       console.log('  Waiting for PixInsight watcher...');
@@ -627,7 +627,7 @@ async function orchestrate() {
 
   // --- Live status header ---
   const statusLines = [
-    `# ${targetDisplayName} — Live Status`,
+    `# ${targetDisplayName} â€” Live Status`,
     `> Run: ${store.runId}  `,
     `> Started: ${new Date().toISOString()}  `,
     `> Mode: ${useMax ? 'Claude Max' : 'API (' + (opts.model || 'gemini-2.5-pro') + ')'}`,
@@ -638,7 +638,7 @@ async function orchestrate() {
   // Re-add completed stage lines from manifest
   if (resumeFromStage > 0) {
     for (const s of (store.manifest.stageProgress || [])) {
-      statusLines.push(`## Stage ${s.stageIndex}: ${s.agentName.replace(/_/g, ' ')} ✅ (resumed)`);
+      statusLines.push(`## Stage ${s.stageIndex}: ${s.agentName.replace(/_/g, ' ')} âœ… (resumed)`);
     }
   }
   updateLiveStatus(store, statusLines);
@@ -646,7 +646,7 @@ async function orchestrate() {
   // --- Stage 1: Readiness Agent ---
   if (resumeFromStage <= 1) {
     console.log('\n--- Stage 1: Readiness Agent ---');
-    statusLines.push('## Stage 1: Readiness — running');
+    statusLines.push('## Stage 1: Readiness â€” running');
     updateLiveStatus(store, statusLines);
     statusLines.pop();
 
@@ -667,7 +667,7 @@ async function orchestrate() {
     const readinessResult = await runAgent(useMax, readinessAgent, readinessContent);
 
     if (readinessResult.crashError) {
-      statusLines.push('## Stage 1: Readiness ❌ CRASHED');
+      statusLines.push('## Stage 1: Readiness âŒ CRASHED');
       statusLines.push(`> Resume: \`--resume --run-id ${store.runId}\``);
       updateLiveStatus(store, statusLines);
       process.exit(77);
@@ -680,8 +680,8 @@ async function orchestrate() {
     const allImgs = await ctx.listImages();
     const colorImg = allImgs.find(i => i.isColor);
     if (!colorImg) {
-      console.error('  Readiness failed — no color image produced');
-      statusLines.push('## Stage 1: Readiness ❌ FAILED — no color image produced');
+      console.error('  Readiness failed â€” no color image produced');
+      statusLines.push('## Stage 1: Readiness âŒ FAILED â€” no color image produced');
       updateLiveStatus(store, statusLines);
       process.exit(1);
     }
@@ -689,13 +689,13 @@ async function orchestrate() {
       await ctx.pjsr(`var w = ImageWindow.windowById('${colorImg.id}'); if (!w.isNull) w.mainView.id = '${targetName}';`);
     }
     console.log(`  Readiness complete: ${targetName} (${colorImg.width}x${colorImg.height})`);
-    statusLines.push(`## Stage 1: Readiness ✅ (${readinessResult.turnCount} turns, ${fmtTime(readinessResult.elapsedMs)})`);
+    statusLines.push(`## Stage 1: Readiness âœ… (${readinessResult.turnCount} turns, ${fmtTime(readinessResult.elapsedMs)})`);
     updateLiveStatus(store, statusLines);
     store.recordStageCompletion(1, 'readiness', targetName, null);
-    // Save snapshots for crash recovery — include L and Ha for downstream stages
+    // Save snapshots for crash recovery â€” include L and Ha for downstream stages
     await saveStageSnapshot('readiness', [targetName, 'FILTER_L', 'FILTER_Ha']);
   } else {
-    console.log('\n--- Stage 1: Readiness — skipped (resumed) ---');
+    console.log('\n--- Stage 1: Readiness â€” skipped (resumed) ---');
   }
 
   // Close individual channel windows to free memory (if they're still open)
@@ -712,16 +712,16 @@ async function orchestrate() {
       try {
         await ctx.pjsr(`
           var w = ImageWindow.windowById('${viewId}');
-          if (!w.isNull) { w.saveAs('${outPath.replace(/'/g, "\\'")}', false, false, false, false); if (w.mainView.id !== '${viewId}') w.mainView.id = '${viewId}'; }
+          if (!w.isNull) { w.saveAs('${outPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}', false, false, false, false); if (w.mainView.id !== '${viewId}') w.mainView.id = '${viewId}'; }
         `);
-      } catch (e) { /* ignore — view may not exist */ }
+      } catch (e) { /* ignore â€” view may not exist */ }
     }
   }
 
   // --- Crash-resilient stage runner ---
   function handleCrash(stageIndex, stageName, err) {
     console.error(`\n  CRASH at Stage ${stageIndex} (${stageName}): ${err.message}`);
-    statusLines.push(`## ❌ Stage ${stageIndex}: ${stageName} — CRASHED`);
+    statusLines.push(`## âŒ Stage ${stageIndex}: ${stageName} â€” CRASHED`);
     statusLines.push(`> PixInsight crashed. Restart PI + watcher, then resume:`);
     statusLines.push(`> \`node agents/llm/orchestrator.mjs --config ${opts.configPath} --resume --run-id ${store.runId}${useMax ? ' --use-max' : ''}\``);
     updateLiveStatus(store, statusLines);
@@ -749,7 +749,7 @@ async function orchestrate() {
     stageIndex: 2,
     statusLines,
     useMax,
-    // No accumulated feedback yet — RGB is the first creative stage
+    // No accumulated feedback yet â€” RGB is the first creative stage
   });
   } catch (err) { if (err?.isCrash) handleCrash(2, 'RGB Cleanliness', err); throw err; }
   console.log(`  Winner: ${rgbResult.winnerId} (score=${rgbResult.winnerScore?.toFixed(1) || 'N/A'}, attempts=${rgbResult.attempts})`);
@@ -765,9 +765,9 @@ async function orchestrate() {
   const RGB_EARLY_ABORT_THRESHOLD = 50;
   if (rgbResult.attempts > 2 && rgbResult.scorecard?.pass === false &&
       rgbResult.winnerScore != null && rgbResult.winnerScore < RGB_EARLY_ABORT_THRESHOLD) {
-    const msg = `RGB Cleanliness failed all ${rgbResult.attempts} attempts with score ${rgbResult.winnerScore.toFixed(1)} (< ${RGB_EARLY_ABORT_THRESHOLD}). Aborting pipeline — fix input data before retrying.`;
+    const msg = `RGB Cleanliness failed all ${rgbResult.attempts} attempts with score ${rgbResult.winnerScore.toFixed(1)} (< ${RGB_EARLY_ABORT_THRESHOLD}). Aborting pipeline â€” fix input data before retrying.`;
     console.error(`\n  EARLY ABORT: ${msg}`);
-    statusLines.push(`## ❌ PIPELINE ABORTED — RGB Cleanliness score too low (${rgbResult.winnerScore.toFixed(1)} < ${RGB_EARLY_ABORT_THRESHOLD})`);
+    statusLines.push(`## âŒ PIPELINE ABORTED â€” RGB Cleanliness score too low (${rgbResult.winnerScore.toFixed(1)} < ${RGB_EARLY_ABORT_THRESHOLD})`);
     statusLines.push(`> All ${rgbResult.attempts} attempts were rejected by the critic.`);
     statusLines.push(`> Fix input data quality before retrying.`);
     updateLiveStatus(store, statusLines);
@@ -840,8 +840,8 @@ async function orchestrate() {
       accumulatedFeedback.push(`**Ha Integration advisor**: ${haResult.advisorFeedback}`);
     }
   } else if (!hasHa) {
-    console.log('\n--- Stage 4: Ha Integration — skipped (no Ha data) ---');
-    statusLines.push('## Stage 4: Ha Integration — skipped (no Ha data)');
+    console.log('\n--- Stage 4: Ha Integration â€” skipped (no Ha data) ---');
+    statusLines.push('## Stage 4: Ha Integration â€” skipped (no Ha data)');
     updateLiveStatus(store, statusLines);
   }
 
@@ -910,7 +910,7 @@ async function orchestrate() {
   const finalViewId = compResult.winnerId || targetName;
 
   if (!opts.skipCritics) {
-    statusLines.push('## Stage 7: Final Technical Review — running');
+    statusLines.push('## Stage 7: Final Technical Review â€” running');
     updateLiveStatus(store, statusLines);
     statusLines.pop();
 
@@ -955,7 +955,7 @@ This is the FINAL image before output. Your job is to verify it passes all hard 
       JSON.stringify(techResult.transcript, null, 2)
     );
 
-    const techIcon = techVerdict === 'accept' ? '✅' : '⚠️';
+    const techIcon = techVerdict === 'accept' ? 'âœ…' : 'âš ï¸';
     const techFeedback = techResult.finishResult?.feedback;
     statusLines.push(`## Stage 7: Final Technical Review ${techIcon} (${techResult.turnCount} turns, ${fmtTime(techResult.elapsedMs)})`);
     if (techVerdict === 'reject' && techFeedback) {
@@ -967,13 +967,13 @@ This is the FINAL image before output. Your job is to verify it passes all hard 
       console.log(`  WARNING: Technical critic rejected final image. Proceeding anyway but flagging in dossier.`);
     }
   } else {
-    statusLines.push('## Stage 7: Final Technical Review — skipped');
+    statusLines.push('## Stage 7: Final Technical Review â€” skipped');
     updateLiveStatus(store, statusLines);
   }
 
   // --- Stage 6: Save final and generate dossier ---
   console.log('\n--- Stage 8: Finalize ---');
-  statusLines.push('## Stage 8: Finalize — saving outputs');
+  statusLines.push('## Stage 8: Finalize â€” saving outputs');
   updateLiveStatus(store, statusLines);
   statusLines.pop();
 
@@ -986,7 +986,7 @@ This is the FINAL image before output. Your job is to verify it passes all hard 
   await ctx.pjsr(`
     var w = ImageWindow.windowById('${finalViewId}');
     if (!w.isNull) {
-      var p = '${finalXisf.replace(/'/g, "\\'")}';
+      var p = '${finalXisf.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
       if (File.exists(p)) File.remove(p);
       w.saveAs(p, false, false, false, false);
       if (w.mainView.id !== '${finalViewId}') w.mainView.id = '${finalViewId}';
@@ -1001,7 +1001,7 @@ This is the FINAL image before output. Your job is to verify it passes all hard 
     tmp.mainView.beginProcess();
     tmp.mainView.image.assign(img);
     tmp.mainView.endProcess();
-    var p = '${finalJpeg.replace(/'/g, "\\'")}';
+    var p = '${finalJpeg.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
     if (File.exists(p)) File.remove(p);
     tmp.saveAs(p, false, false, false, false);
     tmp.forceClose();
@@ -1152,15 +1152,15 @@ This is the FINAL image before output. Your job is to verify it passes all hard 
       }
       console.log(`  Saved to: rgb_cleanliness, luminance_detail, composition`);
     } else {
-      console.log('  No improvement suggestions — image meets all intent-based checks.');
+      console.log('  No improvement suggestions â€” image meets all intent-based checks.');
     }
   }
 
   // Final live status
-  statusLines.push(`## Stage 8: Finalize ✅`);
+  statusLines.push(`## Stage 8: Finalize âœ…`);
   statusLines.push('');
   statusLines.push('---');
-  statusLines.push(`**Processing complete** — ${new Date().toISOString()}`);
+  statusLines.push(`**Processing complete** â€” ${new Date().toISOString()}`);
   statusLines.push(`- Final XISF: \`${finalXisf}\``);
   statusLines.push(`- Final JPEG: \`${finalJpeg}\``);
   statusLines.push(`- Dossier: \`${dossierPath}\``);

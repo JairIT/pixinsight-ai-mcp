@@ -162,7 +162,7 @@ async function orchestrate() {
     !i.id.includes('FILTER') && !i.id.includes('crop') && i.isColor
   );
   if (!combined) {
-    console.error('  ChannelCombination failed — no color image found');
+    console.error('  ChannelCombination failed â€” no color image found');
     process.exit(1);
   }
 
@@ -214,7 +214,7 @@ async function orchestrate() {
   await ctx.pjsr(`
     var w = ImageWindow.windowById('${targetName}');
     if (!w.isNull) {
-      var p = '${finalXisf.replace(/'/g, "\\'")}';
+      var p = '${finalXisf.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
       if (File.exists(p)) File.remove(p);
       w.saveAs(p, false, false, false, false);
       if (w.mainView.id !== '${targetName}') w.mainView.id = '${targetName}';
@@ -230,7 +230,7 @@ async function orchestrate() {
     tmp.mainView.beginProcess();
     tmp.mainView.image.assign(img);
     tmp.mainView.endProcess();
-    var p = '${finalJpeg.replace(/'/g, "\\'")}';
+    var p = '${finalJpeg.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
     if (File.exists(p)) File.remove(p);
     tmp.saveAs(p, false, false, false, false);
     tmp.forceClose();
@@ -261,7 +261,7 @@ function generateDossier(store, brief, results) {
   const { rgbResult, lumResult, compResult } = results;
 
   const lines = [
-    `# Processing Dossier — ${brief.target.name}`,
+    `# Processing Dossier â€” ${brief.target.name}`,
     '',
     `**Date**: ${new Date().toISOString().slice(0, 10)}`,
     `**Run ID**: ${store.runId}`,

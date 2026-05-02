@@ -330,21 +330,23 @@ async function main() {
     blue: curveToCSV(ASTRONOMIK_B),
     qe: curveToCSV(SONY_IMX411_QE)
   };
-  fs.writeFileSync('/tmp/spcc-curves.json', JSON.stringify(spccData));
+  const spccDataPath = path.join(os.tmpdir(), 'spcc-curves.json');
+  const spccLogPath = path.join(os.tmpdir(), 'spcc-custom-log.txt');
+  fs.writeFileSync(spccDataPath, JSON.stringify(spccData));
 
   r = await pjsr(`
     // Close any existing SPCC output windows
     var spccW = ImageWindow.windowById('SPCC_stars');
     if (!spccW.isNull) spccW.forceClose();
 
-    var logFile = '/tmp/spcc-custom-log.txt';
+    var logFile = '${spccLogPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
     console.show();
     console.abortEnabled = false;
     console.beginLog(logFile);
     console.writeln('=== SPCC CUSTOM CURVES TEST ===');
 
     var w = ImageWindow.windowById('${TARGET}');
-    var json = File.readLines('/tmp/spcc-curves.json').join('');
+    var json = File.readLines('${spccDataPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}').join('');
     var c = JSON.parse(json);
 
     var P = new SpectrophotometricColorCalibration;

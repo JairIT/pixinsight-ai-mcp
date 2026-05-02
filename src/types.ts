@@ -82,6 +82,6 @@ export const DEFAULT_CONFIG: BridgeConfig = {
   pollIntervalMs: 200,
   defaultTimeoutMs: 300_000,       // 5 minutes
   extendedTimeoutMs: 3_600_000,    // 1 hour
-  pixinsightPath: "/Applications/PixInsight/PixInsight.app/Contents/MacOS/PixInsight",
+  pixinsightPath: "C:\\Program Files\\PixInsight\\bin\\PixInsight.exe",
   automationMode: true,
 };

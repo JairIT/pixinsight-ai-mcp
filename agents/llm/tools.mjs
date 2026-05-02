@@ -28,8 +28,8 @@ function statsLine(stats, label = 'Stats') {
   const med = stats.median?.toFixed(6) ?? '?';
   const max = (stats.max ?? 0).toFixed(4);
   let warn = '';
-  if (stats.max > 0.95) warn = ' ⚠️ CLIPPING: max=' + max + ' — actual pixel clipping. Reduce stretch/curves or apply continuous_clamp.';
-  else if (stats.max > 0.80) warn = ' ⚡ BRIGHT: max=' + max + ' — core may look bright. Check visually: if internal structure is visible, this is OK. If featureless, apply continuous_clamp.';
+  if (stats.max > 0.95) warn = ' âš ï¸ CLIPPING: max=' + max + ' â€” actual pixel clipping. Reduce stretch/curves or apply continuous_clamp.';
+  else if (stats.max > 0.80) warn = ' âš¡ BRIGHT: max=' + max + ' â€” core may look bright. Check visually: if internal structure is visible, this is OK. If featureless, apply continuous_clamp.';
   return `${label}: median=${med}, max=${max}${warn}`;
 }
 
@@ -177,7 +177,7 @@ const TOOL_CATALOG = {
           R.interpolation = Resample.prototype.MitchellNetravaliFilter;
           R.executeOn(tmp.mainView);
         }
-        var p = '${previewPath.replace(/'/g, "\\'")}';
+        var p = '${previewPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
         if (File.exists(p)) File.remove(p);
         tmp.saveAs(p, false, false, false, false);
         tmp.forceClose();
@@ -216,7 +216,7 @@ const TOOL_CATALOG = {
     },
     handler: async (ctx, _store, _brief, input) => {
       await cloneImage(ctx, input.source_id, input.clone_id);
-      return { type: 'text', text: `Cloned ${input.source_id} → ${input.clone_id}` };
+      return { type: 'text', text: `Cloned ${input.source_id} â†’ ${input.clone_id}` };
     }
   },
 
@@ -438,7 +438,7 @@ const TOOL_CATALOG = {
     category: 'stretch',
     definition: {
       name: 'seti_stretch',
-      description: 'Seti Statistical Stretch — the preferred stretch method. Converts linear data to non-linear. target_median=0.12 for galaxies, 0.20-0.25 for nebulae. headroom=0.05 prevents core clipping.',
+      description: 'Seti Statistical Stretch â€” the preferred stretch method. Converts linear data to non-linear. target_median=0.12 for galaxies, 0.20-0.25 for nebulae. headroom=0.05 prevents core clipping.',
       input_schema: {
         type: 'object',
         properties: {
@@ -467,7 +467,7 @@ const TOOL_CATALOG = {
     category: 'stretch',
     definition: {
       name: 'stretch_stars',
-      description: 'Stretch a LINEAR star image using the Seti method: clip background pedestal, then iterative MTF. Produces tight, point-like stars on a black background. DO NOT use auto_stretch or seti_stretch on star images — they amplify background noise.',
+      description: 'Stretch a LINEAR star image using the Seti method: clip background pedestal, then iterative MTF. Produces tight, point-like stars on a black background. DO NOT use auto_stretch or seti_stretch on star images â€” they amplify background noise.',
       input_schema: {
         type: 'object',
         properties: {
@@ -483,7 +483,7 @@ const TOOL_CATALOG = {
       const iterations = input.iterations ?? 5;
 
       // Seti star stretch method (proven in scripted pipeline):
-      // 1. Check linearity — refuse if already non-linear
+      // 1. Check linearity â€” refuse if already non-linear
       // 2. Clip background pedestal (subtract median, rescale)
       // 3. MTF iterations: progressively lift faint stars while constraining bright ones
       const r = await ctx.pjsr(`
@@ -528,7 +528,7 @@ const TOOL_CATALOG = {
           P.executeOn(v);
         }
 
-        // Step 2: Seti MTF stretch — N iterations
+        // Step 2: Seti MTF stretch â€” N iterations
         // MTF(m, x) = (1-m)*x / ((1-2*m)*x + m)
         var m = ${midtone};
         var a = (1 - m).toFixed(6);
@@ -555,7 +555,7 @@ const TOOL_CATALOG = {
 
       // Handle already-stretched guard
       if (result.alreadyStretched) {
-        return { type: 'text', text: `REFUSED: Star layer appears already non-linear (${(result.highFraction * 100).toFixed(0)}% of star pixels > 0.5, max=${result.maxVal?.toFixed(4)}). stretch_stars is designed for LINEAR input only. The star layer from prep is already stretched — skip this tool and proceed directly to saturation curves and rolloff.` };
+        return { type: 'text', text: `REFUSED: Star layer appears already non-linear (${(result.highFraction * 100).toFixed(0)}% of star pixels > 0.5, max=${result.maxVal?.toFixed(4)}). stretch_stars is designed for LINEAR input only. The star layer from prep is already stretched â€” skip this tool and proceed directly to saturation curves and rolloff.` };
       }
 
       return { type: 'text', text: `Stars stretched (Seti method): bgClip=${result.bgClip?.toFixed(6)}, midtone=${midtone}, ${iterations} iterations. Final: median=${result.finalMedian?.toFixed(4)}, max=${result.finalMax?.toFixed(4)}` };
@@ -589,7 +589,7 @@ const TOOL_CATALOG = {
     category: 'calibration',
     definition: {
       name: 'run_spcc',
-      description: 'Run SpectrophotometricColorCalibration (SPCC) for accurate color calibration. CRITICAL for galaxy work — SCNR cannot replace proper spectrophotometric calibration. Requires the image to have an astrometric solution (plate solve first if needed). The image must be LINEAR (not stretched).',
+      description: 'Run SpectrophotometricColorCalibration (SPCC) for accurate color calibration. CRITICAL for galaxy work â€” SCNR cannot replace proper spectrophotometric calibration. Requires the image to have an astrometric solution (plate solve first if needed). The image must be LINEAR (not stretched).',
       input_schema: {
         type: 'object',
         properties: {
@@ -688,7 +688,7 @@ const TOOL_CATALOG = {
     handler: async (ctx, _store, _brief, input) => {
       // Open source temporarily, use copyAstrometricSolution API, copy observation keywords, close
       const r = await ctx.pjsr(`
-        var srcPath = '${input.source_file.replace(/'/g, "\\'")}';
+        var srcPath = '${input.source_file.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
         var tgtW = ImageWindow.windowById('${input.target_id}');
         if (tgtW.isNull) throw new Error('Target not found: ${input.target_id}');
 
@@ -709,11 +709,11 @@ const TOOL_CATALOG = {
         if (!srcW.hasAstrometricSolution) {
           info = 'WARNING: source has no astrometric solution';
         } else {
-          // Check dimension match — WCS is dimension-specific
+          // Check dimension match â€” WCS is dimension-specific
           var sw = srcW.mainView.image.width, sh = srcW.mainView.image.height;
           var tw = tgtW.mainView.image.width, th = tgtW.mainView.image.height;
           if (sw !== tw || sh !== th) {
-            info = 'WARNING: dimension mismatch (source ' + sw + 'x' + sh + ' vs target ' + tw + 'x' + th + '). WCS not copied — SPCC may fail.';
+            info = 'WARNING: dimension mismatch (source ' + sw + 'x' + sh + ' vs target ' + tw + 'x' + th + '). WCS not copied â€” SPCC may fail.';
           } else {
             tgtW.copyAstrometricSolution(srcW);
             info = 'Astrometric solution copied (hasAstro=' + tgtW.hasAstrometricSolution + ')';
@@ -808,7 +808,7 @@ const TOOL_CATALOG = {
     category: 'detail',
     definition: {
       name: 'run_lhe',
-      description: 'DEPRECATED — use multi_scale_enhance instead. Direct LHE is disabled for normal processing.',
+      description: 'DEPRECATED â€” use multi_scale_enhance instead. Direct LHE is disabled for normal processing.',
       input_schema: {
         type: 'object',
         properties: {
@@ -823,7 +823,7 @@ const TOOL_CATALOG = {
     handler: async (_ctx, _store, _brief, _input) => {
       return {
         type: 'text',
-        text: `TOOL POLICY VIOLATION: Direct run_lhe is disabled. Use multi_scale_enhance instead — it does 3-scale LHE + optional HDRMT + before/after metrics in ONE call. It is 5x faster and includes automatic masking. Call multi_scale_enhance with your desired amounts (lhe_fine_amount, lhe_mid_amount, lhe_large_amount) and mask settings.`
+        text: `TOOL POLICY VIOLATION: Direct run_lhe is disabled. Use multi_scale_enhance instead â€” it does 3-scale LHE + optional HDRMT + before/after metrics in ONE call. It is 5x faster and includes automatic masking. Call multi_scale_enhance with your desired amounts (lhe_fine_amount, lhe_mid_amount, lhe_large_amount) and mask settings.`
       };
     }
   },
@@ -1007,7 +1007,7 @@ const TOOL_CATALOG = {
     category: 'curves',
     definition: {
       name: 'run_pixelmath',
-      description: 'Run an arbitrary PixelMath expression. RULES: (1) NO pow() — use exp(exponent*ln(base)). (2) Channel access is $T[0] for R, $T[1] for G, $T[2] for B — NOT $T.R or $T.B. (3) For other images use viewId[0], viewId[1], viewId[2].',
+      description: 'Run an arbitrary PixelMath expression. RULES: (1) NO pow() â€” use exp(exponent*ln(base)). (2) Channel access is $T[0] for R, $T[1] for G, $T[2] for B â€” NOT $T.R or $T.B. (3) For other images use viewId[0], viewId[1], viewId[2].',
       input_schema: {
         type: 'object',
         properties: {
@@ -1086,7 +1086,7 @@ const TOOL_CATALOG = {
         };
       }
       if (integrityRecord.turnsAgo > 15) {
-        // Warn but don't refuse — stale check
+        // Warn but don't refuse â€” stale check
       }
 
       const str = input.strength ?? 0.95;
@@ -1191,12 +1191,12 @@ const TOOL_CATALOG = {
 
       const postStat = await getStats(ctx, targetId);
       const staleNote = integrityRecord.turnsAgo > 15
-        ? ' (NOTE: star integrity check is stale — consider re-checking)'
+        ? ' (NOTE: star integrity check is stale â€” consider re-checking)'
         : '';
       return {
         type: 'text',
         text: `Stars blended (HYBRID color-preserving, strength=${str}, core=[${low},${high}], min_frac=${minFrac}${restorationNote}). ` +
-          `Pre: median=${preStat.median.toFixed(4)}, max=${(preStat.max ?? 0).toFixed(4)} → ` +
+          `Pre: median=${preStat.median.toFixed(4)}, max=${(preStat.max ?? 0).toFixed(4)} â†’ ` +
           `Post: ${statsLine(postStat)}${staleNote}`
       };
     }
@@ -1255,7 +1255,7 @@ const TOOL_CATALOG = {
       return {
         type: 'text',
         text: `Color restoration applied (ref=${preId}, range=[${restoreStart},${restoreEnd}]). ` +
-          `Pre: median=${preStat.median.toFixed(4)}, max=${(preStat.max ?? 0).toFixed(4)} → ` +
+          `Pre: median=${preStat.median.toFixed(4)}, max=${(preStat.max ?? 0).toFixed(4)} â†’ ` +
           `Post: ${statsLine(postStat)}`
       };
     }
@@ -1266,7 +1266,7 @@ const TOOL_CATALOG = {
     category: 'stars',
     definition: {
       name: 'star_screen_blend',
-      description: '[DEPRECATED — use star_protected_blend instead] Redirects to star_protected_blend with default core protection. Call check_star_layer_integrity on the star layer first.',
+      description: '[DEPRECATED â€” use star_protected_blend instead] Redirects to star_protected_blend with default core protection. Call check_star_layer_integrity on the star layer first.',
       input_schema: {
         type: 'object',
         properties: {
@@ -1288,7 +1288,7 @@ const TOOL_CATALOG = {
     category: 'artifacts',
     definition: {
       name: 'save_variant',
-      description: 'Save the current image as a durable variant on disk. Returns a variant_id (e.g. "variant_21") that you MUST use when calling finish. The variant is the source of truth for export — not the live PixInsight view.',
+      description: 'Save the current image as a durable variant on disk. Returns a variant_id (e.g. "variant_21") that you MUST use when calling finish. The variant is the source of truth for export â€” not the live PixInsight view.',
       input_schema: {
         type: 'object',
         properties: {
@@ -1308,6 +1308,54 @@ const TOOL_CATALOG = {
       }, { ...stats, uniformity: uni.score });
       // Extract the short variant_id (e.g. "variant_21") from the full artifactId
       const variantId = result.artifactId.split('/').pop();
+      // Update <runDir>/state.json — system-tracked run state for resume.
+      // Parses the human notes to deduce branch (A/B/C/D/composition) and
+      // bracket tag (weak/target/edge/overdone). Best-effort: never throws.
+      try {
+        const statePath = path.join(store.baseDir, 'state.json');
+        let state = { runId: store.runId, branches: {}, composition: { variants: [] }, lastUpdate: 0, totalVariants: 0 };
+        if (fs.existsSync(statePath)) {
+          try { state = JSON.parse(fs.readFileSync(statePath, 'utf-8')); } catch {}
+        }
+        const notes = String(input.notes || '');
+        // Branch detection: look for "Branch A" / "Branch_B" / "BranchC:" etc.
+        const branchMatch = notes.match(/Branch[\s_]?([ABCD])\b/i);
+        // Tag detection: weak / target / edge / overdone (or restrained / bold).
+        // Use [\W_]-style boundaries so it also matches inside identifiers like
+        // "L_detail_overdone" or "stars_target" (real-world note style).
+        const tagMatch = notes.match(/(?:^|[^A-Za-z])(weak|restrained|target|bold|edge|overdone)(?=$|[^A-Za-z])/i);
+        // Composition detection: COMP_, composition, balanced, bold-IFN, etc.
+        const compMatch = notes.match(/(?:^|[^A-Za-z])(comp[_-]?|composition|balanced|bold[_-](?:ifn|color))/i);
+        const branch = branchMatch ? branchMatch[1].toUpperCase() : null;
+        const tag = tagMatch ? tagMatch[1].toLowerCase() : null;
+        const isComposition = !!compMatch;
+        if (branch) {
+          if (!state.branches[branch]) state.branches[branch] = { variants: [], tags: {}, complete: false };
+          state.branches[branch].variants.push({ variantId, tag, notes: notes.slice(0, 200), ts: Date.now() });
+          if (tag) state.branches[branch].tags[tag] = variantId;
+          // A branch is "complete" when all 4 bracket positions are filled
+          const allTags = state.branches[branch].tags;
+          state.branches[branch].complete = !!(
+            (allTags.weak || allTags.restrained) &&
+            (allTags.target || allTags.bold) &&
+            allTags.edge &&
+            allTags.overdone
+          );
+          state.currentBranch = branch;
+          state.phase = 'branches';
+        } else if (isComposition) {
+          state.composition.variants.push({ variantId, notes: notes.slice(0, 200), ts: Date.now() });
+          state.phase = 'composition';
+        }
+        state.totalVariants = (state.totalVariants || 0) + 1;
+        state.lastVariantId = variantId;
+        state.lastNotes = notes.slice(0, 200);
+        state.lastUpdate = Date.now();
+        fs.writeFileSync(statePath, JSON.stringify(state, null, 2));
+      } catch (e) {
+        // never let state-tracking break the actual save
+        console.error('[save_variant] state.json update failed: ' + e.message);
+      }
       return { type: 'text', text: `Variant saved: variant_id="${variantId}" (${result.artifactId})\nUse this variant_id when calling finish.\nStats: median=${stats.median.toFixed(6)}, uniformity=${uni.score.toFixed(6)}` };
     }
   },
@@ -1495,7 +1543,7 @@ const TOOL_CATALOG = {
       // then compress values above maxOut with a soft knee to prevent burnt Ha spots.
       // PixelMath: compute raw injection, then apply soft-clamp inline (no variables in PM expressions).
       // Soft-clamp: iif(raw > maxOut, maxOut + (raw - maxOut) * 0.20, raw)
-      // We duplicate the raw expression in the outer iif — verbose but correct for PM.
+      // We duplicate the raw expression in the outer iif â€” verbose but correct for PM.
       const rawExpr = `iif(${input.ha_id} > ${input.target_id}[0] * (1 + ${limit}), ${input.target_id}[0] + ${str} * (${input.ha_id} - ${input.target_id}[0]), ${input.target_id}[0])`;
       const clampedExpr = `iif(${rawExpr} > ${maxOut}, ${maxOut} + (${rawExpr} - ${maxOut}) * 0.20, ${rawExpr})`;
       await ctx.pjsr(`
@@ -1522,7 +1570,7 @@ const TOOL_CATALOG = {
       try {
         const ch = JSON.parse(chStats.outputs?.consoleOutput || '{}');
         rMaxInfo = ` R_max=${ch.rMax?.toFixed(4) || 'N/A'}`;
-        if (ch.rMax > 0.92) rMaxInfo += ' ⚠️ R channel near clipping — reduce Ha strength or max_output';
+        if (ch.rMax > 0.92) rMaxInfo += ' âš ï¸ R channel near clipping â€” reduce Ha strength or max_output';
       } catch {}
       return { type: 'text', text: `Ha injected into red channel (strength=${str}, limit=${limit}, max_output=${maxOut}).${rMaxInfo} ${statsLine(stats)}` };
     }
@@ -1617,7 +1665,7 @@ const TOOL_CATALOG = {
           oiii_strength: { type: 'number', description: 'OIII injection into B (0.10-0.60, default 0.40)' },
           g_strength: { type: 'number', description: 'OIII contribution to G (0.10-0.40, default 0.30)' },
           max_output: { type: 'number', description: 'Soft-clamp per channel (0.80-0.95, default 0.90)' },
-          mask_clip: { type: 'number', description: 'Luminance mask clip threshold — pixels below this value are excluded from the blend (protects background from blue contamination). Lower = more inclusive, higher = tighter mask. (0.01-0.10, default 0.04)' }
+          mask_clip: { type: 'number', description: 'Luminance mask clip threshold â€” pixels below this value are excluded from the blend (protects background from blue contamination). Lower = more inclusive, higher = tighter mask. (0.01-0.10, default 0.04)' }
         },
         required: ['target_id', 'ha_id', 'oiii_id']
       }
@@ -1631,8 +1679,8 @@ const TOOL_CATALOG = {
         mask_clip: input.mask_clip
       });
       let warn = '';
-      if (result.rMax > 0.92) warn += ' ⚠️ R hot';
-      if (result.bMax > 0.92) warn += ' ⚠️ B hot';
+      if (result.rMax > 0.92) warn += ' âš ï¸ R hot';
+      if (result.bMax > 0.92) warn += ' âš ï¸ B hot';
       return { type: 'text', text: `Narrowband blend applied. median=${result.median?.toFixed(6)}, R_max=${result.rMax?.toFixed(4)}, B_max=${result.bMax?.toFixed(4)}${warn}` };
     }
   },
@@ -1690,7 +1738,7 @@ const TOOL_CATALOG = {
     category: 'narrowband',
     definition: {
       name: 'continuous_clamp',
-      description: 'Apply smooth brightness control that varies by brightness — bright cores compressed harder, faint regions barely affected. Uses a single smooth luminance mask with large blur. ZERO mask boundary artifacts.\n\nDefault mode is SOFT COMPRESSION (exponential saturation): values above the per-pixel knee are smoothly compressed, preserving relative brightness. A pixel at 0.90 and one at 0.85 remain distinguishable — gradients and detail are preserved. Hard mode (legacy) flattens everything above knee to a single value, destroying internal detail.\n\nCore (brightest) gets knee near min_clamp (default 0.80), shell (~0.5 brightness) near midpoint, background (faint) near max_clamp (default 0.95).',
+      description: 'Apply smooth brightness control that varies by brightness â€” bright cores compressed harder, faint regions barely affected. Uses a single smooth luminance mask with large blur. ZERO mask boundary artifacts.\n\nDefault mode is SOFT COMPRESSION (exponential saturation): values above the per-pixel knee are smoothly compressed, preserving relative brightness. A pixel at 0.90 and one at 0.85 remain distinguishable â€” gradients and detail are preserved. Hard mode (legacy) flattens everything above knee to a single value, destroying internal detail.\n\nCore (brightest) gets knee near min_clamp (default 0.80), shell (~0.5 brightness) near midpoint, background (faint) near max_clamp (default 0.95).',
       input_schema: {
         type: 'object',
         properties: {
@@ -1801,7 +1849,7 @@ const TOOL_CATALOG = {
     category: 'control',
     definition: {
       name: 'finish',
-      description: 'Signal that you are done processing. You MUST provide a variant_id from a previous save_variant call — this is the durable artifact that will be exported. The variant must exist on disk. Quality gates run automatically on the view_id — if any FAIL, finish is REJECTED. Save your final image as a variant BEFORE calling finish.',
+      description: 'Signal that you are done processing. You MUST provide a variant_id from a previous save_variant call â€” this is the durable artifact that will be exported. The variant must exist on disk. Quality gates run automatically on the view_id â€” if any FAIL, finish is REJECTED. Save your final image as a variant BEFORE calling finish.',
       input_schema: {
         type: 'object',
         properties: {
@@ -1857,7 +1905,7 @@ const TOOL_CATALOG = {
       const isEmergency = (budget.turnsRemaining ?? 999) <= 10;
 
       // === QUALITY GATE ENFORCEMENT ===
-      // Run automated quality checks — agent cannot bypass these
+      // Run automated quality checks â€” agent cannot bypass these
       const failures = [];
       const warnings = [];
       if (isEmergency) {
@@ -1866,7 +1914,7 @@ const TOOL_CATALOG = {
 
       // Gate 1: Star quality (FWHM + color + brightness)
       // FWHM and color are advisory (native PSF can exceed 6px).
-      // Brightness is BLOCKING — dim stars are always a failure when the profile asks for prominent/balanced.
+      // Brightness is BLOCKING â€” dim stars are always a failure when the profile asks for prominent/balanced.
       try {
         const starResult = await checkStarQuality(ctx, viewId);
         const prominence = brief?.processingProfile?.stars?.prominence || 'balanced';
@@ -1874,7 +1922,7 @@ const TOOL_CATALOG = {
         const brightnessOk = (starResult.starBgContrast || 0) >= minContrast;
 
         if (!brightnessOk) {
-          const msg = `STARS TOO DIM: contrast=${(starResult.starBgContrast || 0).toFixed(1)}× vs background (limit: ${minContrast}× for ${prominence} stars), ` +
+          const msg = `STARS TOO DIM: contrast=${(starResult.starBgContrast || 0).toFixed(1)}Ã— vs background (limit: ${minContrast}Ã— for ${prominence} stars), ` +
             `median peak=${(starResult.medianPeak || 0).toFixed(3)}, bg=${(starResult.bgMedian || 0).toFixed(4)}. ` +
             `FIX: increase star_protected_blend strength, use brighter stretch_stars params (lower setiMidtone or more iterations), or boost star layer with curves before blending.`;
           if (isEmergency) {
@@ -1892,7 +1940,7 @@ const TOOL_CATALOG = {
         // This handles the case where finish is called on a starless view
       }
 
-      // Gate 2: Ringing detection — category-aware (non-blocking for galaxies with natural radial profiles)
+      // Gate 2: Ringing detection â€” category-aware (non-blocking for galaxies with natural radial profiles)
       try {
         const ringingResult = await checkRinging(ctx, viewId);
         const category = brief?.target?.classification || 'unknown';
@@ -1902,11 +1950,11 @@ const TOOL_CATALOG = {
         }
       } catch (e) {
         // If ringing check fails to execute, warn but don't block
-        warnings.push(`RINGING CHECK ERROR: ${e.message} — inspect manually`);
+        warnings.push(`RINGING CHECK ERROR: ${e.message} â€” inspect manually`);
       }
 
-      // Gate 3: Burn scan — HARD FAIL at 0.95 (actual clipping)
-      // Gate 3b: Bright block fraction — HARD FAIL if too many blocks above 0.80
+      // Gate 3: Burn scan â€” HARD FAIL at 0.95 (actual clipping)
+      // Gate 3b: Bright block fraction â€” HARD FAIL if too many blocks above 0.80
       // v13 showed aggressive clamping destroys core detail, so a FEW bright blocks are OK.
       // But when a large fraction of the image is above 0.80 (e.g. entire nebula shell),
       // detail is being lost across extended structure. Per-profile limit controls this.
@@ -1930,14 +1978,14 @@ const TOOL_CATALOG = {
               failures.push(msg);
             }
           } else {
-            warnings.push(`BRIGHT REGIONS: ${softBurn.burntBlockCount} block(s) (${brightPct.toFixed(1)}%) above 0.80, within limit (${maxBrightPct}%). Core may look bright — verify internal structure is still visible.`);
+            warnings.push(`BRIGHT REGIONS: ${softBurn.burntBlockCount} block(s) (${brightPct.toFixed(1)}%) above 0.80, within limit (${maxBrightPct}%). Core may look bright â€” verify internal structure is still visible.`);
           }
         }
       } catch (e) {
         // Non-blocking if check fails
       }
 
-      // Gate 4: Subject detail — HARD GATE for brightness and contrast
+      // Gate 4: Subject detail â€” HARD GATE for brightness and contrast
       try {
         const detailResult = await measureSubjectDetail(ctx, viewId);
         if (detailResult.subjectBrightness < 0.25) {
@@ -1950,26 +1998,26 @@ const TOOL_CATALOG = {
         const contrastGate = brief?.target?.fieldCharacteristics?.faintStructureGoal === 'outer_halo' ? 2.0 : 3.0;
         const contrastGoal = contrastGate * 1.5;
         if (detailResult.contrastRatio < contrastGate) {
-          failures.push(`CONTRAST TOO LOW: ratio=${detailResult.contrastRatio.toFixed(1)}× (minimum: ${contrastGate}×). Subjects don't separate from background. Use masked curves/LHE to boost subjects selectively.`);
+          failures.push(`CONTRAST TOO LOW: ratio=${detailResult.contrastRatio.toFixed(1)}Ã— (minimum: ${contrastGate}Ã—). Subjects don't separate from background. Use masked curves/LHE to boost subjects selectively.`);
         } else if (detailResult.contrastRatio < contrastGoal) {
-          warnings.push(`Moderate contrast (ratio=${detailResult.contrastRatio.toFixed(1)}×, goal: >${contrastGoal}×). Could improve with masked luminance boost.`);
+          warnings.push(`Moderate contrast (ratio=${detailResult.contrastRatio.toFixed(1)}Ã—, goal: >${contrastGoal}Ã—). Could improve with masked luminance boost.`);
         }
         if (detailResult.detailScore < 0.001) {
           failures.push(`DETAIL TOO LOW: score=${detailResult.detailScore.toFixed(6)} (minimum: 0.001). Subjects look like smooth blobs. Apply LHE (r=32-128) through luminance masks to bring out internal structure.`);
         } else if (detailResult.detailScore < 0.003) {
           warnings.push(`Low detail score (${detailResult.detailScore.toFixed(6)}, goal: >0.005). Fine-scale LHE (r=32, r=64) through tight masks can help.`);
         }
-        // Check subject coverage — tiny subjects indicate under-stretched outer structure
+        // Check subject coverage â€” tiny subjects indicate under-stretched outer structure
         const totalBlocks = detailResult.raw?.totalBlocks || 1;
         const subjectCoverage = (detailResult.subjectCount || 0) / totalBlocks;
         if (subjectCoverage < 0.02) {
-          warnings.push(`Subject covers only ${(subjectCoverage * 100).toFixed(1)}% of image — outer halo/faint structure may be invisible. Consider shadow-lifting curves through inverted mask.`);
+          warnings.push(`Subject covers only ${(subjectCoverage * 100).toFixed(1)}% of image â€” outer halo/faint structure may be invisible. Consider shadow-lifting curves through inverted mask.`);
         }
       } catch (e) {
         // Non-blocking
       }
 
-      // Gate 5: Overall exposure — composite must not be absurdly dark
+      // Gate 5: Overall exposure â€” composite must not be absurdly dark
       // Uses the processing profile target if available
       const targetMedian = brief?.processingProfile?.stretch?.target_median || 0.15;
       const minMedian = targetMedian * 0.35; // e.g. 0.18 * 0.35 = 0.063
@@ -1979,7 +2027,7 @@ const TOOL_CATALOG = {
         warnings.push(`Image darker than target: median=${stats.median.toFixed(4)} vs target=${targetMedian}. May be OK for small subjects in large fields, but verify outer structure is visible.`);
       }
 
-      // Gate 6: Per-channel peak check — detect Ha burning or single-channel clipping
+      // Gate 6: Per-channel peak check â€” detect Ha burning or single-channel clipping
       // In dark images (median < 0.10), any channel peaking above 0.92 looks visually burnt
       try {
         const chPeaks = await ctx.pjsr(`
@@ -2001,7 +2049,7 @@ const TOOL_CATALOG = {
             // Dynamic threshold: in dark images (channel median < 0.10), peak above 0.92 = burnt
             const burnThreshold = d.med < 0.10 ? 0.92 : 0.95;
             if (d.max > burnThreshold) {
-              warnings.push(`${ch} CHANNEL HOT: max=${d.max.toFixed(4)} (threshold: ${burnThreshold} for median=${d.med.toFixed(4)}). ${ch === 'R' ? 'Ha injection may be too strong — reduce ha_inject_red strength or max_output.' : 'Bright region in ' + ch + ' channel needs masking.'}`);
+              warnings.push(`${ch} CHANNEL HOT: max=${d.max.toFixed(4)} (threshold: ${burnThreshold} for median=${d.med.toFixed(4)}). ${ch === 'R' ? 'Ha injection may be too strong â€” reduce ha_inject_red strength or max_output.' : 'Bright region in ' + ch + ' channel needs masking.'}`);
             }
           }
         }
@@ -2009,7 +2057,7 @@ const TOOL_CATALOG = {
         // Non-blocking
       }
 
-      // Gate 7: Saturation naturalness — compare against per-category limit
+      // Gate 7: Saturation naturalness â€” compare against per-category limit
       try {
         const satResult = await checkSaturation(ctx, viewId);
         if (satResult.subjectPixelCount > 100) {
@@ -2017,7 +2065,7 @@ const TOOL_CATALOG = {
           if (satResult.p90S > maxP90 + 0.10) {
             const prov = brief?._provenance?.get(viewId);
             const repairHint = prov?.tool === 'lrgb_combine'
-              ? ` REPAIR: restore_from_clone → lrgb_combine with saturation=${Math.max(0.20, (prov.params?.saturation ?? 0.80) - 0.20).toFixed(2)}. Do NOT desaturate the combined result.`
+              ? ` REPAIR: restore_from_clone â†’ lrgb_combine with saturation=${Math.max(0.20, (prov.params?.saturation ?? 0.80) - 0.20).toFixed(2)}. Do NOT desaturate the combined result.`
               : ' Reduce saturation at the source (curves, LRGB params, Ha injection).';
             const msg = `OVER-SATURATED: P90=${satResult.p90S.toFixed(3)} (limit: ${(maxP90 + 0.10).toFixed(2)}, profile max_p90=${maxP90.toFixed(2)}).${repairHint}`;
             if (isEmergency) {
@@ -2030,18 +2078,18 @@ const TOOL_CATALOG = {
           }
         }
       } catch (e) {
-        warnings.push(`Saturation check error: ${e.message} — inspect manually`);
+        warnings.push(`Saturation check error: ${e.message} â€” inspect manually`);
       }
 
-      // Gate 8: Tonal presence — subject must be impactful, not merely safe
+      // Gate 8: Tonal presence â€” subject must be impactful, not merely safe
       try {
         const category = brief?.target?.classification || 'unknown';
         const tonalResult = await checkTonalPresence(ctx, viewId, category);
         if (tonalResult.tonal_verdict === 'subdued') {
           if (tonalResult.roi_confidence === 'low') {
-            warnings.push(`TONAL PRESENCE advisory: subject appears subdued (separation=${tonalResult.separation.toFixed(2)}×) but ROI confidence is low — manual inspection recommended.`);
+            warnings.push(`TONAL PRESENCE advisory: subject appears subdued (separation=${tonalResult.separation.toFixed(2)}Ã—) but ROI confidence is low â€” manual inspection recommended.`);
           } else {
-            const msg = `TONAL PRESENCE SUBDUED: subject/background separation=${tonalResult.separation.toFixed(2)}× (need >3×). ` +
+            const msg = `TONAL PRESENCE SUBDUED: subject/background separation=${tonalResult.separation.toFixed(2)}Ã— (need >3Ã—). ` +
               `Subject is too dim to be impactful. Restore pre-star checkpoint, apply subject-masked midtone lift, re-blend stars.`;
             if (isEmergency) {
               warnings.push(`[RELAXED] ${msg}`);
@@ -2050,13 +2098,13 @@ const TOOL_CATALOG = {
             }
           }
         } else if (tonalResult.tonal_verdict === 'aggressive') {
-          warnings.push(`Tonal presence aggressive (separation=${tonalResult.separation.toFixed(2)}×). Verify no burns in bright subject areas.`);
+          warnings.push(`Tonal presence aggressive (separation=${tonalResult.separation.toFixed(2)}Ã—). Verify no burns in bright subject areas.`);
         }
       } catch (e) {
         // Non-blocking
       }
 
-      // Gate 9: Highlight texture — emission nebulae only
+      // Gate 9: Highlight texture â€” emission nebulae only
       // Detects perceptual burn (bright shell zones with collapsed tonal variation)
       const category = brief?.target?.classification || 'unknown';
       if (category.includes('emission') || brief?.target?.fieldCharacteristics?.structuralZones === 'multi_zone') {
@@ -2072,7 +2120,7 @@ const TOOL_CATALOG = {
                 // Open the variant XISF temporarily for measurement
                 try {
                   const loadResult = await ctx.pjsr(`
-                    var w = ImageWindow.open('${variants[i].xisfPath.replace(/'/g, "\\'")}');
+                    var w = ImageWindow.open('${variants[i].xisfPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}');
                     if (w.length > 0) { w[0].show(); JSON.stringify({ id: w[0].mainView.id }); }
                     else JSON.stringify({ error: 'failed to open' });
                   `);
@@ -2116,14 +2164,14 @@ const TOOL_CATALOG = {
       if (failures.length > 0) {
         return {
           type: 'text',
-          text: `FINISH REJECTED — Quality gates failed:\n${failures.map(f => '  - ' + f).join('\n')}\n\n` +
+          text: `FINISH REJECTED â€” Quality gates failed:\n${failures.map(f => '  - ' + f).join('\n')}\n\n` +
             `You MUST fix these issues before calling finish again.\n` +
             `Use check_star_quality and check_ringing to verify fixes.\n` +
             `Image stats: median=${stats.median.toFixed(6)}, max=${(stats.max ?? 0).toFixed(4)}`
         };
       }
 
-      // Do NOT auto-blend stars here — the agent blends stars during composition.
+      // Do NOT auto-blend stars here â€” the agent blends stars during composition.
       try {
         const starCheck = await checkStarQuality(ctx, viewId);
         if (starCheck.starsFound < 20) {
@@ -2134,7 +2182,7 @@ const TOOL_CATALOG = {
       }
 
       // === WRITE FINAL SELECTION RECORD ===
-      // This is the source of truth for export — artifact-based, not view-name-based.
+      // This is the source of truth for export â€” artifact-based, not view-name-based.
       if (variantMeta && store) {
         const seq = brief?._budget?.turnsUsed || 0;
         store.writeFinalSelection({
@@ -2143,9 +2191,9 @@ const TOOL_CATALOG = {
           agent: agentName,
           notes: variantMeta.params?.notes || input.rationale?.slice(0, 200) || '',
           finish_seq: seq,
-          view_id: viewId, // for reference only — NOT used for export
+          view_id: viewId, // for reference only â€” NOT used for export
         });
-        process.stderr.write(`[finish] Committed final selection: ${variantId} → ${variantMeta.xisfPath}\n`);
+        process.stderr.write(`[finish] Committed final selection: ${variantId} â†’ ${variantMeta.xisfPath}\n`);
       }
 
       const finalStats = await getStats(ctx, viewId);
@@ -2164,7 +2212,7 @@ const TOOL_CATALOG = {
     category: 'star_removal',
     definition: {
       name: 'run_sxt',
-      description: 'Run StarXTerminator to separate stars from the image. On LINEAR data: use stars=true, unscreen=false — creates a star image via subtraction. On NON-LINEAR (stretched) data: use stars=true, unscreen=true — creates screen-blend-compatible stars. WARNING for galaxies: SXT leaves residuals on HII regions, spiral knots. Consider skipping for large spirals.',
+      description: 'Run StarXTerminator to separate stars from the image. On LINEAR data: use stars=true, unscreen=false â€” creates a star image via subtraction. On NON-LINEAR (stretched) data: use stars=true, unscreen=true â€” creates screen-blend-compatible stars. WARNING for galaxies: SXT leaves residuals on HII regions, spiral knots. Consider skipping for large spirals.',
       input_schema: {
         type: 'object',
         properties: {
@@ -2232,7 +2280,7 @@ const TOOL_CATALOG = {
     category: 'readiness',
     definition: {
       name: 'rename_view',
-      description: 'Rename an image view to a shorter or more convenient ID. Long XISF names can break PixInsight processes — rename to something like FILTER_R, FILTER_G, etc.',
+      description: 'Rename an image view to a shorter or more convenient ID. Long XISF names can break PixInsight processes â€” rename to something like FILTER_R, FILTER_G, etc.',
       input_schema: {
         type: 'object',
         properties: {
@@ -2244,7 +2292,7 @@ const TOOL_CATALOG = {
     },
     handler: async (ctx, _store, _brief, input) => {
       await ctx.pjsr(`var w = ImageWindow.windowById('${input.old_id}'); if (!w.isNull) w.mainView.id = '${input.new_id}'; else throw new Error('View not found: ${input.old_id}');`);
-      return { type: 'text', text: `Renamed ${input.old_id} → ${input.new_id}` };
+      return { type: 'text', text: `Renamed ${input.old_id} â†’ ${input.new_id}` };
     }
   },
 
@@ -2252,7 +2300,7 @@ const TOOL_CATALOG = {
     category: 'readiness',
     definition: {
       name: 'get_image_dimensions',
-      description: 'Get dimensions, channel count, and color status for one or more views. Essential to check before ChannelCombination — all channels must have identical dimensions.',
+      description: 'Get dimensions, channel count, and color status for one or more views. Essential to check before ChannelCombination â€” all channels must have identical dimensions.',
       input_schema: {
         type: 'object',
         properties: {
@@ -2310,7 +2358,7 @@ const TOOL_CATALOG = {
         const saveR = await ctx.pjsr(`
           var w = ImageWindow.windowById('${viewId}');
           if (w.isNull) throw new Error('View not found: ${viewId}');
-          var p = '${filePath.replace(/'/g, "\\'")}';
+          var p = '${filePath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
           if (File.exists(p)) File.remove(p);
           w.saveAs(p, false, false, false, false);
           if (w.mainView.id !== '${viewId}') w.mainView.id = '${viewId}';
@@ -2322,10 +2370,10 @@ const TOOL_CATALOG = {
       // Run StarAlignment
       const saResult = await ctx.pjsr(`
         var P = new StarAlignment;
-        P.referenceImage = '${tmpRef.replace(/'/g, "\\'")}';
+        P.referenceImage = '${tmpRef.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
         P.referenceIsFile = true;
-        P.targets = [[true, true, '${tmpTgt.replace(/'/g, "\\'")}']];
-        P.outputDirectory = '${tmpDir.replace(/'/g, "\\'")}';
+        P.targets = [[true, true, '${tmpTgt.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}']];
+        P.outputDirectory = '${tmpDir.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
         P.outputPrefix = 'aligned_';
         P.outputPostfix = '';
         P.overwriteExistingFiles = true;
@@ -2344,7 +2392,7 @@ const TOOL_CATALOG = {
       const saOk = (saResult.outputs?.consoleOutput || '').includes('true');
       if (!saOk) return { type: 'text', text: `StarAlignment failed: ${saResult.outputs?.consoleOutput || saResult.error?.message}` };
 
-      // Find the aligned output file — must match THIS target specifically
+      // Find the aligned output file â€” must match THIS target specifically
       const expectedName = `aligned_${input.target_id}.xisf`;
       const alignedPath = path.join(tmpDir, expectedName);
       if (!fs.existsSync(alignedPath)) {
@@ -2368,7 +2416,7 @@ const TOOL_CATALOG = {
         await ctx.pjsr(`var w=ImageWindow.windowById('${cm.id}');if(!w.isNull)w.forceClose();`);
       }
 
-      // Find and rename the new view — look for the aligned file name specifically
+      // Find and rename the new view â€” look for the aligned file name specifically
       const newImgs = await ctx.listImages();
       const alignedBaseName = path.basename(alignedPath, '.xisf').replace(/[^a-zA-Z0-9_]/g, '_');
       const aligned = newImgs.find(i => i.id.includes('aligned') || i.id.includes(alignedBaseName));
@@ -2399,7 +2447,7 @@ const TOOL_CATALOG = {
     category: 'readiness',
     definition: {
       name: 'combine_channels',
-      description: 'Combine 3 mono views into a single RGB color image using ChannelCombination. All 3 views MUST have identical dimensions — align first if they differ. Returns the view ID of the combined image.',
+      description: 'Combine 3 mono views into a single RGB color image using ChannelCombination. All 3 views MUST have identical dimensions â€” align first if they differ. Returns the view ID of the combined image.',
       input_schema: {
         type: 'object',
         properties: {
@@ -2451,7 +2499,7 @@ const TOOL_CATALOG = {
     }
   },
 
-  // --- Quality Gates (automated, code-based — cannot be bypassed) ---
+  // --- Quality Gates (automated, code-based â€” cannot be bypassed) ---
   check_star_quality: {
     category: 'quality_gate',
     definition: {
@@ -2478,8 +2526,8 @@ const TOOL_CATALOG = {
         `  Color diversity: ${result.colorDiversity?.toFixed(3) || 'N/A'} (limit: 0.05)\n` +
         `  Stars found: ${result.starsFound || 0}, measured: ${result.starsMeasured || 0}\n` +
         `  Star brightness: median peak=${result.medianPeak?.toFixed(3) || 'N/A'}, ` +
-        `contrast=${result.starBgContrast?.toFixed(1) || 'N/A'}× vs bg=${result.bgMedian?.toFixed(4) || 'N/A'} ` +
-        `(limit: ${minContrast}× for ${prominence} stars)`;
+        `contrast=${result.starBgContrast?.toFixed(1) || 'N/A'}Ã— vs bg=${result.bgMedian?.toFixed(4) || 'N/A'} ` +
+        `(limit: ${minContrast}Ã— for ${prominence} stars)`;
       if (!brightnessOk) {
         text += `\n  FIX: Stars are too dim. Increase star_protected_blend strength, use brighter stretch_stars (lower setiMidtone or more iterations), or boost star layer brightness with curves before blending.`;
       }
@@ -2524,7 +2572,7 @@ const TOOL_CATALOG = {
 
       return {
         type: 'text',
-        text: `[RINGING GATE: ${status}${morphologyConflict ? ' — morphology conflict' : ''}] ${result.details}\n` +
+        text: `[RINGING GATE: ${status}${morphologyConflict ? ' â€” morphology conflict' : ''}] ${result.details}\n` +
           `  Oscillations: ${result.oscillations} (limit: 1)\n` +
           `  Max amplitude: ${result.maxAmplitude?.toFixed(4) || 'N/A'}\n` +
           `  Brightest region center: [${result.center || 'N/A'}]` +
@@ -2538,7 +2586,7 @@ const TOOL_CATALOG = {
     category: 'quality_gate',
     definition: {
       name: 'check_sharpness',
-      description: 'Measure image sharpness via Sobel gradient energy in subject ROI. Returns a numeric score (higher = sharper). Use this to compare candidates — it is a RELATIVE metric, not pass/fail.',
+      description: 'Measure image sharpness via Sobel gradient energy in subject ROI. Returns a numeric score (higher = sharper). Use this to compare candidates â€” it is a RELATIVE metric, not pass/fail.',
       input_schema: {
         type: 'object',
         properties: {
@@ -2593,7 +2641,7 @@ const TOOL_CATALOG = {
     category: 'quality_gate',
     definition: {
       name: 'scan_burnt_regions',
-      description: 'Global burn scanner: tiles the ENTIRE image in 32x32 blocks and reports which areas have clipping (>5% pixels > 0.98). Catches burnt regions ANYWHERE — not just the brightest core. Use this for nebulae where large bright regions can clip. PASS: < 1% of blocks burnt. FAIL: >= 1% burnt.',
+      description: 'Global burn scanner: tiles the ENTIRE image in 32x32 blocks and reports which areas have clipping (>5% pixels > 0.98). Catches burnt regions ANYWHERE â€” not just the brightest core. Use this for nebulae where large bright regions can clip. PASS: < 1% of blocks burnt. FAIL: >= 1% burnt.',
       input_schema: {
         type: 'object',
         properties: {
@@ -2617,7 +2665,7 @@ const TOOL_CATALOG = {
     category: 'quality_gate',
     definition: {
       name: 'check_saturation',
-      description: 'Automated quality gate: measures HSV saturation in subject pixels (above background). Returns median, P90, P99 saturation. Use AFTER every saturation boost, curves, Ha injection, hue_boost — ideally on starless composite BEFORE star blend. Compare P90 against processing profile max_p90 limit. Over-saturation makes images look synthetic.',
+      description: 'Automated quality gate: measures HSV saturation in subject pixels (above background). Returns median, P90, P99 saturation. Use AFTER every saturation boost, curves, Ha injection, hue_boost â€” ideally on starless composite BEFORE star blend. Compare P90 against processing profile max_p90 limit. Over-saturation makes images look synthetic.',
       input_schema: {
         type: 'object',
         properties: {
@@ -2639,15 +2687,15 @@ const TOOL_CATALOG = {
             const origSat = provenance.params?.saturation ?? 0.80;
             const suggestedSat1 = Math.max(0.20, origSat - 0.20);
             const suggestedSat2 = Math.max(0.20, origSat - 0.30);
-            text += `\n\n** REPAIR POLICY — UPSTREAM FIX REQUIRED **` +
+            text += `\n\n** REPAIR POLICY â€” UPSTREAM FIX REQUIRED **` +
               `\nSuspected source: lrgb_combine (saturation=${origSat})` +
               `\nP90=${result.p90S.toFixed(3)} exceeds limit ${maxP90.toFixed(2)}. LRGB combine amplified saturation.` +
-              `\nREQUIRED ACTION: restore_from_clone → lrgb_combine with lower saturation param.` +
+              `\nREQUIRED ACTION: restore_from_clone â†’ lrgb_combine with lower saturation param.` +
               `\n  Try: saturation=${suggestedSat1.toFixed(2)}, then saturation=${suggestedSat2.toFixed(2)}` +
               `\nPROHIBITED: Do NOT apply S-curve desaturation or downstream color correction.` +
               `\nPost-hoc desaturation destroys channel color gradients. Adjust the blend param instead.`;
           } else if (result.p90S > maxP90 + 0.10) {
-            text += `\n\nWARNING: P90=${result.p90S.toFixed(3)} exceeds hard limit ${(maxP90 + 0.10).toFixed(2)}. Reduce saturation at the source — curves, LRGB params, or Ha injection strength.`;
+            text += `\n\nWARNING: P90=${result.p90S.toFixed(3)} exceeds hard limit ${(maxP90 + 0.10).toFixed(2)}. Reduce saturation at the source â€” curves, LRGB params, or Ha injection strength.`;
           }
         }
 
@@ -2662,7 +2710,7 @@ const TOOL_CATALOG = {
     category: 'quality_gate',
     definition: {
       name: 'check_tonal_presence',
-      description: 'Deterministic tonal critic: measures whether the subject is tonally impactful relative to background, or merely technically safe but subdued. Returns verdict: subdued (<3× separation), balanced (3-8×), aggressive (>8×). Use BEFORE star blend on composition candidates. Subdued = HARD FAIL if ROI confidence is high/medium.',
+      description: 'Deterministic tonal critic: measures whether the subject is tonally impactful relative to background, or merely technically safe but subdued. Returns verdict: subdued (<3Ã— separation), balanced (3-8Ã—), aggressive (>8Ã—). Use BEFORE star blend on composition candidates. Subdued = HARD FAIL if ROI confidence is high/medium.',
       input_schema: {
         type: 'object',
         properties: {
@@ -2685,13 +2733,13 @@ const TOOL_CATALOG = {
           '  3. Re-blend stars after lifting\n' +
           '  Do NOT apply blind global brightness boost.';
       } else if (result.tonal_verdict === 'aggressive') {
-        guidance = '\n\nNOTE: Very high separation — check for burns in subject bright areas with scan_burnt_regions.';
+        guidance = '\n\nNOTE: Very high separation â€” check for burns in subject bright areas with scan_burnt_regions.';
       }
 
       return {
         type: 'text',
-        text: `[TONAL PRESENCE: ${status} — ${result.tonal_verdict.toUpperCase()}] ${result.details}\n` +
-          `  Separation: ${result.separation?.toFixed(2)}× (subdued: <3, balanced: 3-8, aggressive: >8)\n` +
+        text: `[TONAL PRESENCE: ${status} â€” ${result.tonal_verdict.toUpperCase()}] ${result.details}\n` +
+          `  Separation: ${result.separation?.toFixed(2)}Ã— (subdued: <3, balanced: 3-8, aggressive: >8)\n` +
           `  Subject median: ${result.subject_median?.toFixed(4)}, Background median: ${result.background_median?.toFixed(4)}\n` +
           `  Core brightness: ${result.core_brightness?.toFixed(4)}, Faint visibility: ${result.faint_structure_visibility?.toFixed(3)}\n` +
           `  ROI confidence: ${result.roi_confidence}, mode: ${result.roi_mode}, subject pixels: ${result.subjectPixelCount}` +
@@ -2705,7 +2753,7 @@ const TOOL_CATALOG = {
     category: 'quality_gate',
     definition: {
       name: 'check_star_layer_integrity',
-      description: 'Pre-blend star layer validation: checks for clipping, color loss, and quality issues in the star layer. PRECONDITION for star_protected_blend — must be called before blending stars. FAIL: max >= 0.98 or any pixel > 0.995. WARN: >1% near-clipped or low color diversity.',
+      description: 'Pre-blend star layer validation: checks for clipping, color loss, and quality issues in the star layer. PRECONDITION for star_protected_blend â€” must be called before blending stars. FAIL: max >= 0.98 or any pixel > 0.995. WARN: >1% near-clipped or low color diversity.',
       input_schema: {
         type: 'object',
         properties: {
@@ -2743,7 +2791,7 @@ const TOOL_CATALOG = {
       if (result.verdict === 'FAIL') {
         guidance = '\n\nFIX REQUIRED before star blend:\n' +
           '  Apply soft rolloff to star layer: run_pixelmath with expression:\n' +
-          '    "iif($T > 0.65, 0.65 + ($T - 0.65) * 0.46, $T)" (compresses 0.65-1.0 → 0.65-0.81)\n' +
+          '    "iif($T > 0.65, 0.65 + ($T - 0.65) * 0.46, $T)" (compresses 0.65-1.0 â†’ 0.65-0.81)\n' +
           '  Or simpler: "min($T, 0.95)" then re-check.\n' +
           '  Then call check_star_layer_integrity again to verify.';
       }
@@ -2756,9 +2804,9 @@ const TOOL_CATALOG = {
 
       return {
         type: 'text',
-        text: `[STAR INTEGRITY: ${result.verdict}${isUnstretched ? ' — UNSTRETCHED' : ''}] ${result.details}\n` +
+        text: `[STAR INTEGRITY: ${result.verdict}${isUnstretched ? ' â€” UNSTRETCHED' : ''}] ${result.details}\n` +
           `  Max value: ${result.max_value?.toFixed(4) || 'N/A'} (limit: <0.98)\n` +
-          `  Median: ${stats.median?.toFixed(6) || 'N/A'} ${isUnstretched ? '⚠️ NEAR ZERO — unstretched!' : ''}\n` +
+          `  Median: ${stats.median?.toFixed(6) || 'N/A'} ${isUnstretched ? 'âš ï¸ NEAR ZERO â€” unstretched!' : ''}\n` +
           `  Clipped >0.98: ${((result.clipped_fraction_98 || 0) * 100).toFixed(2)}%\n` +
           `  Clipped >0.995: ${((result.clipped_fraction_995 || 0) * 100).toFixed(2)}%\n` +
           `  Color diversity: ${result.color_diversity?.toFixed(4) || 'N/A'} (min: 0.05)\n` +
@@ -2773,7 +2821,7 @@ const TOOL_CATALOG = {
     category: 'quality_gate',
     definition: {
       name: 'check_bright_chroma',
-      description: 'Measures color differentiation in bright subject pixels. Detects chroma collapse (core washout) that burn scans miss. Run BEFORE and AFTER star blend — if median chroma drops significantly, the blend washed out the core. Fix with restore_star_color or re-blend with tighter parameters.',
+      description: 'Measures color differentiation in bright subject pixels. Detects chroma collapse (core washout) that burn scans miss. Run BEFORE and AFTER star blend â€” if median chroma drops significantly, the blend washed out the core. Fix with restore_star_color or re-blend with tighter parameters.',
       input_schema: {
         type: 'object',
         properties: {
@@ -2788,8 +2836,8 @@ const TOOL_CATALOG = {
       const warn = result.medianChroma < 0.05 && result.brightPixelCount > 100;
       return {
         type: 'text',
-        text: `[BRIGHT CHROMA${warn ? ' — WARNING: CHROMA COLLAPSE' : ''}] ${result.details}` +
-          (warn ? '\n  Bright areas have near-zero color differentiation — core is visually washed out.' +
+        text: `[BRIGHT CHROMA${warn ? ' â€” WARNING: CHROMA COLLAPSE' : ''}] ${result.details}` +
+          (warn ? '\n  Bright areas have near-zero color differentiation â€” core is visually washed out.' +
             '\n  Fix: use restore_star_color with the pre-star reference, or re-blend with tighter core protection.' : '')
       };
     }
@@ -2799,7 +2847,7 @@ const TOOL_CATALOG = {
     category: 'measurement',
     definition: {
       name: 'measure_subject_detail',
-      description: 'Measure subject brightness, detail resolution, and contrast ratio. HARD GATES: subjectBrightness >= 0.25 (goal: >0.35), detailScore >= 0.001 (goal: >0.005), contrastRatio >= 3× (goal: >5×). finish WILL REJECT if any hard gate fails. Use AFTER each processing step to verify improvement.',
+      description: 'Measure subject brightness, detail resolution, and contrast ratio. HARD GATES: subjectBrightness >= 0.25 (goal: >0.35), detailScore >= 0.001 (goal: >0.005), contrastRatio >= 3Ã— (goal: >5Ã—). finish WILL REJECT if any hard gate fails. Use AFTER each processing step to verify improvement.',
       input_schema: {
         type: 'object',
         properties: {
@@ -2815,7 +2863,7 @@ const TOOL_CATALOG = {
         text: `[SUBJECT METRICS] ${result.details}\n` +
           `  Brightness: ${result.subjectBrightness?.toFixed(4) || 'N/A'} (HARD GATE: 0.25, goal: >0.35)\n` +
           `  Detail score: ${result.detailScore?.toFixed(6) || 'N/A'} (HARD GATE: 0.001, goal: >0.005)\n` +
-          `  Contrast ratio: ${result.contrastRatio?.toFixed(1) || 'N/A'}× (HARD GATE: 3×, goal: >5×)\n` +
+          `  Contrast ratio: ${result.contrastRatio?.toFixed(1) || 'N/A'}Ã— (HARD GATE: 3Ã—, goal: >5Ã—)\n` +
           `  Subject regions: ${result.subjectCount || 0} / Background median: ${result.backgroundMedian?.toFixed(4) || 'N/A'}`
       };
     }
@@ -2855,7 +2903,7 @@ const TOOL_CATALOG = {
           type: 'text',
           text: `[BLOCKED] multi_scale_enhance is DISABLED for emission nebulae. ` +
             `LHE-driven brightness amplification causes destructive highlight compression on bright shells. ` +
-            `Use shell_detail_enhance instead — it enhances texture without increasing peak brightness. ` +
+            `Use shell_detail_enhance instead â€” it enhances texture without increasing peak brightness. ` +
             `Call: shell_detail_enhance(view_id="${input.view_id}", medium_amount=1.0, large_amount=0.5)`
         };
       }
@@ -2924,7 +2972,7 @@ const TOOL_CATALOG = {
     category: 'quality_gate',
     definition: {
       name: 'check_highlight_texture',
-      description: 'Detect perceptual burn — bright subject zones where internal tonal variation has collapsed into a featureless plateau. PRIMARY signal: relative texture retention vs a reference checkpoint (blocking). WITHOUT reference: advisory-only absolute heuristics. Clone BEFORE the operation, then call this AFTER with reference_id pointing to the clone.',
+      description: 'Detect perceptual burn â€” bright subject zones where internal tonal variation has collapsed into a featureless plateau. PRIMARY signal: relative texture retention vs a reference checkpoint (blocking). WITHOUT reference: advisory-only absolute heuristics. Clone BEFORE the operation, then call this AFTER with reference_id pointing to the clone.',
       input_schema: {
         type: 'object',
         properties: {
@@ -2959,7 +3007,7 @@ const TOOL_CATALOG = {
     category: 'detail',
     definition: {
       name: 'shell_detail_enhance',
-      description: 'EMISSION SHELL DETAIL TOOL: Enhances texture/filament detail in bright emission shells WITHOUT increasing peak brightness. Uses multi-scale high-pass decomposition with soft protection factor — brightness-neutral by design, no subsequent clamping needed. Use this INSTEAD of multi_scale_enhance on bright emission shells (LHE pushes brightness, causing the clamp→flatten cycle). Returns before/after shell texture metrics.',
+      description: 'EMISSION SHELL DETAIL TOOL: Enhances texture/filament detail in bright emission shells WITHOUT increasing peak brightness. Uses multi-scale high-pass decomposition with soft protection factor â€” brightness-neutral by design, no subsequent clamping needed. Use this INSTEAD of multi_scale_enhance on bright emission shells (LHE pushes brightness, causing the clampâ†’flatten cycle). Returns before/after shell texture metrics.',
       input_schema: {
         type: 'object',
         properties: {
@@ -2970,7 +3018,7 @@ const TOOL_CATALOG = {
           large_sigma: { type: 'number', description: 'Regional tonal gradient sigma (default 55, range 35-80)' },
           large_amount: { type: 'number', description: 'Regional boost strength (default 0.5, range 0.0-1.5)' },
           protect_knee: { type: 'number', description: 'Luminance above which enhancement attenuates (default 0.80)' },
-          protect_softness: { type: 'number', description: 'Attenuation rate — higher=steeper rolloff (default 4.0)' },
+          protect_softness: { type: 'number', description: 'Attenuation rate â€” higher=steeper rolloff (default 4.0)' },
           auto_zone: { type: 'boolean', description: 'Auto-create adaptive shell zone mask (default true)' }
         },
         required: ['view_id']
@@ -3024,7 +3072,7 @@ const TOOL_CATALOG = {
         type: 'text',
         text: `Adaptive zone masks created:\n` +
           `  Core: ${result.coreId} (${result.pixelCounts?.core} px, threshold=${result.thresholds?.core?.toFixed(3)})\n` +
-          `  Shell: ${result.shellId} (${result.pixelCounts?.shell} px, range=${result.thresholds?.shellLow?.toFixed(3)}–${result.thresholds?.core?.toFixed(3)})\n` +
+          `  Shell: ${result.shellId} (${result.pixelCounts?.shell} px, range=${result.thresholds?.shellLow?.toFixed(3)}â€“${result.thresholds?.core?.toFixed(3)})\n` +
           `  Outer: ${result.outerId} (${result.pixelCounts?.outer} px, threshold=${result.thresholds?.outer?.toFixed(3)})\n` +
           `  ROI: center=(${result.roi?.cx},${result.roi?.cy}), radius=${result.roi?.radius}`
       };
@@ -3033,7 +3081,7 @@ const TOOL_CATALOG = {
 };
 
 // ============================================================================
-// Tool set builder — agents get different subsets
+// Tool set builder â€” agents get different subsets
 // ============================================================================
 
 const AGENT_TOOL_CATEGORIES = {

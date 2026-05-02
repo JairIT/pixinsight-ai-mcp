@@ -96,36 +96,78 @@ export class MaxAgent {
       'Read',  // For viewing preview images
     ];
 
-    // Build claude CLI args
+    // Build claude CLI args.
     // --strict-mcp-config: only use our MCP server
     // --bypassPermissions: auto-approve all tool calls
     // No --bare: allows OAuth/Max subscription auth (--bare requires API key which has no credits)
     // Strip ANTHROPIC_API_KEY: forces OAuth flow instead of API billing
-    const args = [
-      '-p', promptText,
+    //
+    // WINDOWS GOTCHA: CreateProcessW caps the combined command-line at ~32767 chars.
+    // The system prompt alone is often 30-40 KB, so passing it via --append-system-prompt
+    // (and the user prompt via -p) blows up with `spawn ENAMETOOLONG` (errno -4064).
+    // Fix: when the args would exceed the safe budget, fold both prompts into stdin
+    // (Claude CLI reads the user prompt from stdin when -p is omitted) and prepend the
+    // system prompt as a "SYSTEM" preamble inside the same input. The model still treats
+    // it as instructions because we phrase it accordingly.
+    const SAFE_ARG_BUDGET = 28000; // leave headroom for env block + Windows overhead
+    const fixedArgs = [
       '--output-format', 'json',
-      '--append-system-prompt', this.systemPrompt,
       '--mcp-config', mcpConfigPath,
       '--strict-mcp-config',
       '--allowedTools', allowedTools.join(','),
       '--permission-mode', 'bypassPermissions',
     ];
+    if (this.model) fixedArgs.push('--model', this.model);
 
-    if (this.model) {
-      args.push('--model', this.model);
+    const sysLen = this.systemPrompt?.length || 0;
+    const userLen = promptText.length;
+    const wouldExceed = (sysLen + userLen + fixedArgs.join(' ').length) > SAFE_ARG_BUDGET;
+
+    let args;
+    let stdinPayload = null;
+    if (wouldExceed) {
+      // Combined input via stdin
+      stdinPayload =
+        `# SYSTEM INSTRUCTIONS\n` +
+        `The text below is your system-level operating prompt. Follow it strictly throughout this session ` +
+        `before considering any user request that follows.\n\n` +
+        `${this.systemPrompt || ''}\n\n` +
+        `# USER REQUEST\n\n${promptText}\n`;
+      args = [...fixedArgs];
+      this._log(`[engine-max] System prompt is ${sysLen} chars + user ${userLen} chars — exceeds ` +
+                `safe argv budget (${SAFE_ARG_BUDGET}). Sending combined prompt via stdin.`);
+    } else {
+      args = ['-p', promptText, '--append-system-prompt', this.systemPrompt, ...fixedArgs];
     }
 
-    this._log(`Spawning claude subprocess (${this._toolNames.length} MCP tools)...`);
+    this._log(`Spawning claude subprocess (${this._toolNames.length} MCP tools)${stdinPayload ? ', stdin mode' : ''}...`);
 
     return new Promise((resolve, reject) => {
       const spawnEnv = { ...process.env };
-      delete spawnEnv.ANTHROPIC_API_KEY;  // Force OAuth/Max subscription auth
-      this._log(`[DEBUG] Args count: ${args.length}, system prompt length: ${this.systemPrompt?.length}`);
+      // Auth selector: by default we strip ANTHROPIC_API_KEY to force OAuth/Max
+      // subscription auth (cheaper / no token billing). When the user picks
+      // "Opus via API key" mode in the dashboard, giga-run.mjs sets
+      // PIX_USE_API_KEY=1 + ANTHROPIC_API_KEY — keep them both in this case.
+      if (process.env.PIX_USE_API_KEY === '1' && process.env.ANTHROPIC_API_KEY) {
+        // Keep the key — don't delete it
+        this._log(`[auth] Using ANTHROPIC_API_KEY (pay-per-token mode)`);
+      } else {
+        delete spawnEnv.ANTHROPIC_API_KEY;
+      }
+      this._log(`[DEBUG] Args count: ${args.length}, system prompt length: ${sysLen}, stdin: ${stdinPayload ? stdinPayload.length + ' chars' : 'no'}`);
       const claude = spawn('claude', args, {
         cwd: process.cwd(),
         env: spawnEnv,
         timeout: 120 * 60 * 1000, // 2 hour max for giga pipeline
+        stdio: ['pipe', 'pipe', 'pipe'],
       });
+      if (stdinPayload) {
+        claude.stdin.on('error', (e) => this._log(`[stdin] write error: ${e.message}`));
+        claude.stdin.write(stdinPayload);
+        claude.stdin.end();
+      } else {
+        claude.stdin.end();
+      }
 
       let stdout = '';
       let stderr = '';
@@ -172,12 +214,34 @@ export class MaxAgent {
         // Extract the result text
         const resultText = result?.result || stdout;
 
-        // Extract finish info from the result
-        this.finishResult = this._parseFinishResult(resultText);
+        // Detect Claude Max rate-limit / quota exhaustion. Claude CLI returns
+        // is_error:true with a result text like "You've hit your limit · resets 4:10pm (Europe/Rome)"
+        // when the user has run out of monthly quota. We must NOT treat this as
+        // a successful finish — caller will show a clear message and save the
+        // last variant as a partial result.
+        let limitHit = null;
+        const limitText = String(resultText || '');
+        if (
+          result?.is_error === true &&
+          /hit your limit|rate.?limit|quota|too many requests|usage limit/i.test(limitText)
+        ) {
+          // Try to extract reset time, e.g. "resets 4:10pm (Europe/Rome)"
+          const resetMatch = limitText.match(/resets?\s+([0-9:apmAPM\s]+(?:\([^)]+\))?)/i);
+          limitHit = {
+            type: 'rate-limit',
+            message: limitText.trim(),
+            resetTime: resetMatch ? resetMatch[1].trim() : null,
+          };
+          this._log(`[engine-max] DETECTED Claude rate-limit hit: ${limitText.trim()}`);
+        }
+
+        // Extract finish info from the result (skip when limit hit — text is the limit message, not finish data)
+        this.finishResult = limitHit ? null : this._parseFinishResult(resultText);
 
         resolve({
           finishResult: this.finishResult,
           crashError,
+          limitHit,
           transcript: [{ role: 'assistant', type: 'text', content: resultText }],
           turnCount: result?.num_turns || 0,
           elapsedMs: elapsed,

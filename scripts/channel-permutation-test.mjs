@@ -78,7 +78,7 @@ for (const p of perms) {
   await ctx.pjsr(`
     var w=ImageWindow.windowById('${viewId}');
     if(!w.isNull){
-      w.saveAs('${jpgPath.replace(/'/g, "\\'")}',false,false,false,false);
+      w.saveAs('${jpgPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}',false,false,false,false);
       w.mainView.id='${viewId}';
     }
   `);

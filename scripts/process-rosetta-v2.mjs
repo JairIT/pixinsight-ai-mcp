@@ -213,7 +213,7 @@ const SONY_IMX411_QE = [[402,.7219],[404,.7367],[406,.75],[408,.7618],[410,.7751
 function curveToFlat(arr) { return arr.map(p => p[0] + ',' + p[1]).join(','); }
 
 // ============================================================================
-// MAIN PIPELINE v2 — fixes from v1
+// MAIN PIPELINE v2 â€” fixes from v1
 // ============================================================================
 async function run() {
   log('========================================');
@@ -366,10 +366,11 @@ async function run() {
     blue: curveToFlat(ASTRONOMIK_B),
     qe: curveToFlat(SONY_IMX411_QE)
   };
-  fs.writeFileSync('/tmp/spcc-curves.json', JSON.stringify(spccCurves));
+  const spccDataPath = path.join(os.tmpdir(), 'spcc-curves.json');
+  fs.writeFileSync(spccDataPath, JSON.stringify(spccCurves));
 
   r = await pjsr(`
-    var json = File.readLines('/tmp/spcc-curves.json').join('');
+    var json = File.readLines('${spccDataPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}').join('');
     var c = JSON.parse(json);
     var P = new SpectrophotometricColorCalibration;
     P.whiteReferenceName = 'Average Spiral Galaxy';
@@ -438,7 +439,7 @@ async function run() {
     const starStats = await getStats(starsId);
     log('  Star stats: median=' + starStats.median.toFixed(8) + ' max=' + (starStats.max||0).toFixed(4));
 
-    // Fixed gentle midtone stretch — shadows=0 (never clip black on stars!), midtone ~0.015
+    // Fixed gentle midtone stretch â€” shadows=0 (never clip black on stars!), midtone ~0.015
     // This is much gentler than auto-stretch which computed midtone=0.000003
     const starMid = 0.015;
     await pjsr(`
@@ -496,7 +497,7 @@ async function run() {
   st = await getStats(TARGET);
   log('  Post-stretch median: ' + st.median.toFixed(4));
 
-  // GHS midtone lift — stronger D to bring out nebula
+  // GHS midtone lift â€” stronger D to bring out nebula
   log('  GHS midtone lift...');
   st = await getStats(TARGET);
   r = await pjsr(ghsCode(TARGET, 0.7, -1.0, st.median, 0.01, 0.95));
@@ -662,7 +663,7 @@ async function run() {
 
   r = await pjsr(`
     var w = ImageWindow.windowById('${TARGET}');
-    var p = '${outputXisf.replace(/'/g, "\\'")}';
+    var p = '${outputXisf.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
     if (File.exists(p)) File.remove(p);
     w.saveAs(p, false, false, false, false);
     'XISF saved';
@@ -676,7 +677,7 @@ async function run() {
     tmp.mainView.beginProcess();
     tmp.mainView.image.assign(src);
     tmp.mainView.endProcess();
-    var p = '${outputJpeg.replace(/'/g, "\\'")}';
+    var p = '${outputJpeg.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
     if (File.exists(p)) File.remove(p);
     tmp.saveAs(p, false, false, false, false);
     tmp.forceClose();

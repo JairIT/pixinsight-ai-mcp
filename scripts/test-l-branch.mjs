@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 /**
- * test-l-branch.mjs — Standalone L branch test harness
+ * test-l-branch.mjs â€” Standalone L branch test harness
  *
  * Opens raw L master and processes it through configurable steps,
- * matching the user's manual flow: GC → BXT correct → NXT → BXT sharpen → SXT → Seti stretch → HDRMT
+ * matching the user's manual flow: GC â†’ BXT correct â†’ NXT â†’ BXT sharpen â†’ SXT â†’ Seti stretch â†’ HDRMT
  * Exports JPEG preview after each step for quick comparison.
  *
  * Usage:
  *   node scripts/test-l-branch.mjs [--preset <name>] [--l-file <path>] [--output-dir <path>]
  *
  * Presets:
- *   user-manual  — exact user manual settings (target=0.12, inverted HDRMT 6L/1i, no mask)
- *   gentle       — target=0.10, headroom=0.05, inverted HDRMT 6L/1i
- *   moderate     — target=0.15, headroom=0.05, inverted HDRMT 6L/1i
- *   all          — runs all presets sequentially for comparison
+ *   user-manual  â€” exact user manual settings (target=0.12, inverted HDRMT 6L/1i, no mask)
+ *   gentle       â€” target=0.10, headroom=0.05, inverted HDRMT 6L/1i
+ *   moderate     â€” target=0.15, headroom=0.05, inverted HDRMT 6L/1i
+ *   all          â€” runs all presets sequentially for comparison
  */
 
 import fs from 'fs';
@@ -40,7 +40,7 @@ const lFile = getArg('l-file') || DEFAULT_L;
 const outputDir = getArg('output-dir') || DEFAULT_OUTPUT;
 
 // ============================================================================
-// PRESETS — each defines L branch processing parameters
+// PRESETS â€” each defines L branch processing parameters
 // ============================================================================
 const PRESETS = {
   'user-manual': {
@@ -112,7 +112,7 @@ const PRESETS = {
              medianTransform: false, luminanceMask: false, useMask: false },
   },
   'enhanced': {
-    label: 'Enhanced (headroom=0.05, inverted HDRMT 6L/2i — more detail)',
+    label: 'Enhanced (headroom=0.05, inverted HDRMT 6L/2i â€” more detail)',
     bxtCorrect: { sharpenStars: 0.50, sharpenNonstellar: 0.75, adjustStarHalos: 0.00 },
     nxtLinear: { denoise: 0.25, detail: 0.15 },
     bxtSharpen: { sharpenStars: 0.25, sharpenNonstellar: 0.60, adjustStarHalos: 0.00 },
@@ -125,7 +125,7 @@ const PRESETS = {
              medianTransform: false, luminanceMask: false, useMask: false },
   },
   'full': {
-    label: 'Full (headroom=0.05, inverted HDRMT 6L/1i + LHE — beyond reference)',
+    label: 'Full (headroom=0.05, inverted HDRMT 6L/1i + LHE â€” beyond reference)',
     bxtCorrect: { sharpenStars: 0.50, sharpenNonstellar: 0.75, adjustStarHalos: 0.00 },
     nxtLinear: { denoise: 0.25, detail: 0.15 },
     bxtSharpen: { sharpenStars: 0.25, sharpenNonstellar: 0.60, adjustStarHalos: 0.00 },
@@ -223,9 +223,9 @@ async function savePreview(viewId, stepId, isLinear = false) {
     HT.H = [[0,0.5,1,0,1],[0,0.5,1,0,1],[0,0.5,1,0,1],[c0,m,1,0,1],[0,0.5,1,0,1]];
     HT.executeOn(tmp.mainView);
     ` : ''}
-    var dir = '${outputDir}';
+    var dir = '${outputDir.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
     if (!File.directoryExists(dir)) File.createDirectory(dir, true);
-    var p = '${previewPath}';
+    var p = '${previewPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
     if (File.exists(p)) File.remove(p);
     tmp.saveAs(p, false, false, false, false);
     tmp.forceClose();
@@ -280,7 +280,7 @@ async function setiStretch(viewId, opts = {}) {
     `);
     if (r.status === 'error') { log(`      WARN step1: ${r.error.message}`); break; }
 
-    // Step 2: MTF mapping median → targetMedian (mono)
+    // Step 2: MTF mapping median â†’ targetMedian (mono)
     const mtfExpr = `((Med($T)-1)*${T}*$T)/(Med($T)*(${T}+$T-1)-${T}*$T)`;
     r = await pjsr(`
       var P = new PixelMath;
@@ -364,7 +364,7 @@ async function setiStretch(viewId, opts = {}) {
 }
 
 // ============================================================================
-// MAIN — L BRANCH TEST
+// MAIN â€” L BRANCH TEST
 // ============================================================================
 async function runPreset(preset, tag) {
   log(`\n${'='.repeat(60)}`);
@@ -380,7 +380,7 @@ async function runPreset(preset, tag) {
   `);
 
   const r0 = await pjsr(`
-    var w = ImageWindow.open('${lFile.replace(/'/g, "\\'")}');
+    var w = ImageWindow.open('${lFile.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}');
     if (!w || w.length === 0) throw new Error('Failed to open L file');
     var id = w[0].mainView.id;
     var img = w[0].mainView.image;

@@ -187,9 +187,9 @@ async function savePreviewAutoStretch(viewId, name) {
     var HT = new HistogramTransformation;
     HT.H = [[0,0.5,1,0,1],[0,0.5,1,0,1],[0,0.5,1,0,1],[c0,m,1,0,1],[0,0.5,1,0,1]];
     HT.executeOn(tmp.mainView);
-    var dir = '${PREVIEW_DIR}';
+    var dir = '${PREVIEW_DIR.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
     if (!File.directoryExists(dir)) File.createDirectory(dir, true);
-    var p = '${previewPath}';
+    var p = '${previewPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
     if (File.exists(p)) File.remove(p);
     tmp.saveAs(p, false, false, false, false);
     tmp.forceClose();

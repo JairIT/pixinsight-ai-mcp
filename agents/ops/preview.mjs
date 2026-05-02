@@ -67,9 +67,9 @@ export async function savePreview(ctx, viewId, stepId, opts = {}) {
       HT.executeOn(tmp.mainView);
       ` : ''}
 
-      var dir = '${previewDir}';
+      var dir = '${previewDir.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
       if (!File.directoryExists(dir)) File.createDirectory(dir, true);
-      var p = '${previewPath}';
+      var p = '${previewPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
       if (File.exists(p)) File.remove(p);
       tmp.saveAs(p, false, false, false, false);
       tmp.forceClose();

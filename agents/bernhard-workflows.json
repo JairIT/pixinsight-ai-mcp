@@ -1,0 +1,465 @@
+{
+  "source": "Philippe Bernhard — astro-photographie.fr (Jan 2026)",
+  "note": "Workflow steps decoded from official PixInsight processing diagrams. Each workflow represents a complete processing chain from calibrated masters to final image.",
+
+  "RGB1": {
+    "name": "RGB Monocromo Base",
+    "description": "Elaborazione semplificata di immagini RGB monocromatiche",
+    "channels": ["R", "G", "B"],
+    "steps": [
+      {"phase": "linear", "step": "ChannelCombination", "desc": "Combina R, G, B in immagine RGB"},
+      {"phase": "linear", "step": "DynamicBackgroundExtraction", "desc": "Rimozione gradiente sfondo"},
+      {"phase": "linear", "step": "PhotometricColorCalibration / SPCC", "desc": "Calibrazione colore fotometrica"},
+      {"phase": "linear", "step": "BlurXTerminator", "desc": "Deconvoluzione AI (correct_only)"},
+      {"phase": "linear", "step": "NoiseXTerminator", "desc": "Riduzione rumore lineare (leggera)"},
+      {"phase": "linear", "step": "StarXTerminator", "desc": "Estrazione stelle → layer stelle separato"},
+      {"phase": "nonlinear", "step": "GeneralizedHyperbolicStretch", "desc": "Stretch GHS su immagine starless"},
+      {"phase": "nonlinear", "step": "CurvesTransformation", "desc": "Curve di saturazione e luminosità"},
+      {"phase": "nonlinear", "step": "LocalHistogramEqualization", "desc": "Aumento contrasto locale tramite maschere"},
+      {"phase": "nonlinear", "step": "NoiseXTerminator", "desc": "Secondo passaggio NXT post-stretch"},
+      {"phase": "nonlinear", "step": "GeneralizedHyperbolicStretch (Stars)", "desc": "Stretch GHS separato sulle stelle"},
+      {"phase": "final", "step": "PixelMath Screen Blend", "desc": "Reintegrazione stelle tramite screen blend"},
+      {"phase": "final", "step": "Final Image", "desc": "Immagine finale salvata"}
+    ]
+  },
+
+  "RGB2": {
+    "name": "LRGB Monocromo",
+    "description": "Elaborazione di immagini LRGB monocromatiche con luminanza separata",
+    "channels": ["L", "R", "G", "B"],
+    "steps": [
+      {"phase": "linear", "step": "ChannelCombination (RGB)", "desc": "Combina R, G, B in composito RGB"},
+      {"phase": "linear", "step": "DynamicBackgroundExtraction (RGB + L)", "desc": "DBE su RGB e su L separatamente"},
+      {"phase": "linear", "step": "PhotometricColorCalibration / SPCC (RGB)", "desc": "Calibrazione colore su RGB"},
+      {"phase": "linear", "step": "BlurXTerminator (RGB + L)", "desc": "Deconvoluzione su entrambi"},
+      {"phase": "linear", "step": "NoiseXTerminator (RGB + L)", "desc": "Riduzione rumore lineare"},
+      {"phase": "linear", "step": "StarXTerminator (RGB)", "desc": "Estrai stelle da RGB"},
+      {"phase": "linear", "step": "StarXTerminator (L)", "desc": "Estrai stelle da L"},
+      {"phase": "nonlinear", "step": "GHS (RGB starless)", "desc": "Stretch GHS su RGB starless"},
+      {"phase": "nonlinear", "step": "GHS (L starless)", "desc": "Stretch GHS su L starless"},
+      {"phase": "nonlinear", "step": "CurvesTransformation (RGB)", "desc": "Curve saturazione/colore"},
+      {"phase": "nonlinear", "step": "LocalHistogramEqualization (L)", "desc": "Dettaglio locale su luminanza"},
+      {"phase": "nonlinear", "step": "HDRMultiscaleTransform (L)", "desc": "Compressione HDR su L"},
+      {"phase": "nonlinear", "step": "LRGBCombination", "desc": "Fusione L + RGB"},
+      {"phase": "nonlinear", "step": "NoiseXTerminator", "desc": "NXT finale post-composizione"},
+      {"phase": "nonlinear", "step": "GHS (Stars)", "desc": "Stretch stelle separato"},
+      {"phase": "final", "step": "PixelMath Screen Blend", "desc": "Reintegrazione stelle"},
+      {"phase": "final", "step": "Final Image", "desc": "Immagine finale"}
+    ]
+  },
+
+  "RGB4A": {
+    "name": "LHa-RHaGB Completo (Combinazione Lineare)",
+    "description": "Workflow completo per immagini LHa-RHaGB con stelle RGB e combinazione lineare di Ha",
+    "channels": ["L", "Ha", "R", "G", "B"],
+    "steps": [
+      {"phase": "linear", "step": "ChannelCombination (RGB)", "desc": "Combina R, G, B"},
+      {"phase": "linear", "step": "DynamicBackgroundExtraction (RGB + L + Ha)", "desc": "DBE su tutti i canali"},
+      {"phase": "linear", "step": "PhotometricColorCalibration / SPCC (RGB)", "desc": "Calibrazione fotometrica"},
+      {"phase": "linear", "step": "LinearFit (Ha → R)", "desc": "LinearFit: adatta Ha al canale R per sottrazione continuo"},
+      {"phase": "linear", "step": "PixelMath: R_Ha = R + k*(Ha - R_fit)", "desc": "Iniezione Ha nel canale R tramite formula lineare"},
+      {"phase": "linear", "step": "PixelMath: L_Ha = L + k*(Ha - L_fit)", "desc": "Iniezione Ha nella luminanza tramite formula lineare"},
+      {"phase": "linear", "step": "BlurXTerminator (RGB_Ha + L_Ha)", "desc": "Deconvoluzione post-injection"},
+      {"phase": "linear", "step": "NoiseXTerminator (RGB_Ha + L_Ha)", "desc": "Riduzione rumore"},
+      {"phase": "linear", "step": "StarXTerminator (RGB_Ha)", "desc": "Estrai stelle da RGB con Ha"},
+      {"phase": "linear", "step": "StarXTerminator (L_Ha)", "desc": "Estrai stelle da L con Ha"},
+      {"phase": "nonlinear", "step": "GHS (RGB_Ha starless)", "desc": "Stretch GHS su RGB+Ha starless"},
+      {"phase": "nonlinear", "step": "GHS (L_Ha starless)", "desc": "Stretch GHS su L+Ha starless"},
+      {"phase": "nonlinear", "step": "CurvesTransformation (RGB_Ha)", "desc": "Curve saturazione/tono"},
+      {"phase": "nonlinear", "step": "LocalHistogramEqualization (L_Ha)", "desc": "Dettaglio locale su L+Ha"},
+      {"phase": "nonlinear", "step": "HDRMultiscaleTransform (L_Ha)", "desc": "Compressione HDR"},
+      {"phase": "nonlinear", "step": "LRGBCombination", "desc": "Fusione L_Ha + RGB_Ha"},
+      {"phase": "nonlinear", "step": "NoiseXTerminator", "desc": "NXT finale"},
+      {"phase": "nonlinear", "step": "GHS (Stars RGB)", "desc": "Stretch stelle da RGB originale"},
+      {"phase": "final", "step": "PixelMath Screen Blend", "desc": "Reintegrazione stelle RGB"},
+      {"phase": "final", "step": "Final Image", "desc": "Immagine finale LHa-RHaGB"}
+    ]
+  },
+
+  "HOO1": {
+    "name": "HOO Monocromo Base",
+    "description": "Elaborazione semplificata di immagini Ha + OIII monocromatiche (Hubble Palette semplificata)",
+    "channels": ["Ha", "OIII"],
+    "steps": [
+      {"phase": "linear", "step": "DynamicBackgroundExtraction (Ha + OIII)", "desc": "DBE su entrambi i canali"},
+      {"phase": "linear", "step": "LinearFit (OIII → Ha)", "desc": "Normalizza OIII rispetto ad Ha"},
+      {"phase": "linear", "step": "PixelMath: R=Ha, G=OIII, B=OIII", "desc": "Mappatura HOO palette"},
+      {"phase": "linear", "step": "BlurXTerminator", "desc": "Deconvoluzione"},
+      {"phase": "linear", "step": "NoiseXTerminator", "desc": "Riduzione rumore"},
+      {"phase": "linear", "step": "StarXTerminator", "desc": "Estrazione stelle"},
+      {"phase": "nonlinear", "step": "GHS (HOO starless)", "desc": "Stretch GHS"},
+      {"phase": "nonlinear", "step": "CurvesTransformation", "desc": "Bilanciamento colori Ha/OIII"},
+      {"phase": "nonlinear", "step": "SCNR (green)", "desc": "Rimozione dominante verde"},
+      {"phase": "nonlinear", "step": "LocalHistogramEqualization", "desc": "Dettaglio locale"},
+      {"phase": "nonlinear", "step": "NoiseXTerminator", "desc": "NXT post-stretch"},
+      {"phase": "nonlinear", "step": "GHS (Stars)", "desc": "Stretch stelle"},
+      {"phase": "final", "step": "PixelMath Screen Blend", "desc": "Reintegrazione stelle"},
+      {"phase": "final", "step": "Final Image", "desc": "Immagine finale HOO"}
+    ]
+  },
+
+  "SHO3A": {
+    "name": "(L)SHO Completo con Stelle RGB (Mix Non-Lineare)",
+    "description": "Workflow completo per immagini SHO con luminanza e stelle RGB, combinazione non-lineare",
+    "channels": ["L", "SII", "Ha", "OIII", "R", "G", "B"],
+    "steps": [
+      {"phase": "linear", "step": "DynamicBackgroundExtraction (tutti)", "desc": "DBE su tutti i canali narrowband e RGB"},
+      {"phase": "linear", "step": "LinearFit (SII, OIII → Ha)", "desc": "Normalizza SII e OIII rispetto ad Ha"},
+      {"phase": "linear", "step": "PixelMath SHO: R=SII, G=Ha, B=OIII", "desc": "Mappatura SHO Hubble Palette"},
+      {"phase": "linear", "step": "ChannelCombination (RGB)", "desc": "Combina R, G, B per stelle"},
+      {"phase": "linear", "step": "BlurXTerminator (SHO + L + RGB)", "desc": "Deconvoluzione su tutti"},
+      {"phase": "linear", "step": "NoiseXTerminator (SHO + L)", "desc": "Riduzione rumore"},
+      {"phase": "linear", "step": "StarXTerminator (SHO)", "desc": "Estrai stelle da SHO"},
+      {"phase": "linear", "step": "StarXTerminator (L)", "desc": "Estrai stelle da L"},
+      {"phase": "linear", "step": "StarXTerminator (RGB)", "desc": "Estrai stelle da RGB (per reintegrazione)"},
+      {"phase": "nonlinear", "step": "GHS (SHO starless)", "desc": "Stretch GHS su SHO starless"},
+      {"phase": "nonlinear", "step": "GHS (L starless)", "desc": "Stretch GHS su L starless"},
+      {"phase": "nonlinear", "step": "CurvesTransformation (SHO)", "desc": "Bilanciamento colori SHO"},
+      {"phase": "nonlinear", "step": "SCNR (green)", "desc": "Rimozione dominante verde da Ha mapping"},
+      {"phase": "nonlinear", "step": "ColorSaturation", "desc": "Saturazione selettiva per zona cromatica"},
+      {"phase": "nonlinear", "step": "LocalHistogramEqualization (L)", "desc": "Dettaglio locale su luminanza"},
+      {"phase": "nonlinear", "step": "HDRMultiscaleTransform (L)", "desc": "Compressione HDR"},
+      {"phase": "nonlinear", "step": "LRGBCombination", "desc": "Fusione L + SHO"},
+      {"phase": "nonlinear", "step": "NoiseXTerminator", "desc": "NXT finale"},
+      {"phase": "nonlinear", "step": "GHS (Stars RGB)", "desc": "Stretch stelle RGB"},
+      {"phase": "final", "step": "PixelMath Screen Blend", "desc": "Reintegrazione stelle RGB (colori reali!)"},
+      {"phase": "final", "step": "Final Image", "desc": "Immagine finale (L)SHO con stelle naturali"}
+    ]
+  },
+
+  "_comment_scripts": "=== SCRIPTS AND PROCESS (sezione in fondo alla pagina) ===",
+
+  "EXT1_RC_Astro_Xterminator": {
+    "name": "RC-Astro Xterminator (BXT + NXT + SXT) — v1.1E",
+    "description": "Flusso completo della suite RC-Astro con parametri esatti da diagramma Bernhard (02/2025)",
+    "type": "script_reference",
+    "version": "Philippe Bernhard 02/2025 v1.1E",
+    "workflow_flow": "3 stack R,G,B → Combine RGB → RGB combined → B(correct_only) → N(light, opzionale) → PlateSolve → SPCC → RGB color calib → B(full) → N(light, opzionale) → S → [Stars] + [RGB Starless] → N(full denoising) → GHS → RGB Starless non-linear → N(final denoising) → Final starless",
+    "tools": {
+      "BlurXTerminator_pass1_correct_only": {
+        "versione": "BXT 2.0.4, AI version 4",
+        "ruolo": "Prima passata: solo correzione ottica, NESSUNO sharpening",
+        "quando": "Subito dopo ChannelCombination, su immagine lineare",
+        "parametri": {
+          "Stellar_Adjustments": {
+            "Sharpen_Stars": 0,
+            "Adjust_Star_Halos": 0
+          },
+          "Nonstellar_Adjustments": {
+            "Automatic_PSF": true,
+            "Diameter_pixels": null,
+            "Sharpen_NonStellar": 0.40
+          },
+          "Options": {
+            "Correct_Only": true,
+            "Correct_First": false,
+            "Nonstellar_then_Stellar": false,
+            "Luminance_Only": false
+          }
+        }
+      },
+      "BlurXTerminator_pass2_full": {
+        "versione": "BXT 2.0.4, AI version 4",
+        "ruolo": "Seconda passata: sharpening completo post-calibrazione colore",
+        "quando": "Dopo SPCC/calibrazione colore, ancora su immagine lineare",
+        "parametri": {
+          "Stellar_Adjustments": {
+            "Sharpen_Stars": 0.30,
+            "Adjust_Star_Halos": -0.10
+          },
+          "Nonstellar_Adjustments": {
+            "Automatic_PSF": true,
+            "Sharpen_NonStellar": 0.50
+          },
+          "Options": {
+            "Correct_One": true,
+            "Correct_First": false,
+            "Nonstellar_from_Stellar": true,
+            "Luminance_Only": false
+          }
+        }
+      },
+      "NoiseXTerminator_light_linear": {
+        "versione": "NXT 2.2.3, AI version 5",
+        "ruolo": "Denoise leggero su dati lineari (opzionale, dipende dalla quantità di rumore)",
+        "quando": "Dopo ciascun BXT, su immagine lineare — OPZIONALE",
+        "tab": "Intensity/color separation",
+        "parametri": {
+          "Denoise": 0.50,
+          "Detail": 1
+        }
+      },
+      "NoiseXTerminator_full_nonlinear": {
+        "versione": "NXT 2.2.3, AI version 3",
+        "ruolo": "Denoise completo su starless post-separazione stelle",
+        "quando": "Dopo StarXTerminator, su RGB Starless (ancora lineare)",
+        "tab": "Frequency separation",
+        "parametri": {
+          "Denoise_HF_Intensity": 1.00,
+          "Denoise_HF_Color": 0.80,
+          "Denoise_LF_Intensity": 0.80,
+          "Denoise_LF_Color": 0.80,
+          "HRLP_Scale_pixels": 5.0
+        }
+      },
+      "NoiseXTerminator_final": {
+        "versione": "NXT 2.2.3, AI version 3",
+        "ruolo": "Denoise finale post-stretch GHS",
+        "quando": "Dopo GHS, su immagine non-lineare starless",
+        "tab": "Frequency separation",
+        "parametri": {
+          "Denoise_HF_Intensity": 0.80,
+          "Denoise_HF_Color": 0.80,
+          "Denoise_LF_Intensity": 0.80,
+          "Denoise_LF_Color": 0.80,
+          "HRLP_Scale_pixels": 5.0
+        }
+      },
+      "StarXTerminator": {
+        "versione": "SXT 2.3.11, AI version 11",
+        "ruolo": "Separazione stelle → genera Star Image + Starless",
+        "quando": "Dopo secondo BXT + NXT (opzionale), prima dello stretch",
+        "parametri": {
+          "Generate_Star_Image": true,
+          "Unscreen_Stars": true,
+          "Large_Overlap": true
+        },
+        "nota": "Unscreen Stars = genera la maschera pronta per PixelMath screen blend ~(~starless * ~stars). Large Overlap migliora la separazione ma richiede più RAM"
+      }
+    },
+    "ordine_corretto": [
+      "1. BXT pass 1 (correct_only) — correggi ottiche",
+      "2. NXT light (opzionale) — denoise leggero lineare",
+      "3. PlateSolve + SPCC — calibrazione colore",
+      "4. BXT pass 2 (full) — sharpening completo",
+      "5. NXT light (opzionale) — denoise leggero post-sharpening",
+      "6. SXT — separazione stelle",
+      "7. NXT full (frequency separation) — denoise pesante su starless",
+      "8. GHS — stretch non-lineare",
+      "9. NXT final — denoise finale post-stretch"
+    ]
+  },
+
+  "PCS_Full": {
+    "name": "Photometric Continuum Subtraction (Completa)",
+    "description": "Workflow completo PCS: sottrazione fotometrica del continuo per iniezione narrowband con massima accuratezza. Alternativa superiore a LinearFit.",
+    "type": "script_reference",
+    "version": "Philippe Bernhard, integrato con script PCS di PixInsight",
+    "applicazioni": ["LRGB+Ha", "LRGB+Ha+OIII", "HOO+RGB", "SHO+RGB"],
+    "canali_input": {
+      "broadband": ["R", "G", "B"],
+      "narrowband": ["Ha", "OIII", "SII"],
+      "luminanza": ["L"]
+    },
+    "steps": [
+      {"step": "1. ChannelCombination RGB", "desc": "Combina R+G+B in composito broadband"},
+      {"step": "2. SPCC su RGB", "desc": "Calibrazione fotometrica spettrale (richiede PlateSolve)"},
+      {"step": "3. PCS: estrai emissione Ha", "desc": "Lo script calcola e sottrae il continuo stellare da Ha, producendo Ha_emission (solo nebulosa)"},
+      {"step": "4. PCS: estrai emissione OIII", "desc": "Idem per OIII → OIII_emission"},
+      {"step": "5. Iniezione in broadband", "desc": "PixelMath: R_new = R + k * Ha_emission, dove k controlla l'intensità dell'iniezione"},
+      {"step": "6. Iniezione OIII", "desc": "PixelMath: B_new = B + k * OIII_emission (e/o G_new)"},
+      {"step": "7. Ribilanciamento", "desc": "Opzionale: ricalibrazione SPCC post-iniezione per mantenere colori fotometrici"}
+    ],
+    "formule_pixelmath": {
+      "iniezione_Ha_in_R": "R + k * (Ha - continuum_Ha)",
+      "iniezione_OIII_in_B": "B + k * (OIII - continuum_OIII)",
+      "iniezione_Ha_in_L": "L + k * (Ha - continuum_Ha)"
+    },
+    "vantaggio_vs_LinearFit": "PCS è fotometricamente più accurata di LinearFit perché considera la risposta spettrale reale del filtro e la curva di sensibilità del sensore, non solo una regressione lineare dei pixel. Risultati più naturali specialmente nelle zone di transizione nebulosa/stelle.",
+    "prerequisiti": ["Dati fotometricamente calibrati (SPCC)", "PlateSolve eseguito", "Filtri con risposta spettrale nota"],
+    "flusso_colori_diagramma": {
+      "rosso": "Percorso narrowband (Ha, SII) e loro sottrazioni",
+      "verde": "Percorso OIII",
+      "ciano": "Connessioni di riferimento e maschere",
+      "giallo": "Flusso principale broadband",
+      "rosa": "Zona di transizione lineare → non-lineare"
+    }
+  },
+
+  "PCS_SHO": {
+    "name": "Photometric Continuum Subtraction — versione SHO",
+    "description": "PCS completa per palette SHO a 3 canali narrowband: sottrae il continuo da ciascun canale usando RGB broadband come riferimento fotometrico",
+    "type": "script_reference",
+    "channels_input": ["SII", "Ha", "OIII", "R", "G", "B"],
+    "channels_output": ["SII_emission", "Ha_emission", "OIII_emission"],
+    "steps": [
+      {"step": "1. ChannelCombination RGB", "desc": "Combina R+G+B broadband"},
+      {"step": "2. SPCC su RGB", "desc": "Calibrazione fotometrica del riferimento broadband"},
+      {"step": "3. PCS su SII", "desc": "Sottrai continuo da SII → SII_emission (solo riga emissione 672nm)"},
+      {"step": "4. PCS su Ha", "desc": "Sottrai continuo da Ha → Ha_emission (solo riga emissione 656nm)"},
+      {"step": "5. PCS su OIII", "desc": "Sottrai continuo da OIII → OIII_emission (solo riga emissione 500nm)"},
+      {"step": "6. Mappatura SHO", "desc": "PixelMath: R=SII_emission, G=Ha_emission, B=OIII_emission"},
+      {"step": "7. SCNR", "desc": "Rimozione dominante verde residua dalla mappatura Ha→G"}
+    ],
+    "note_diagramma": "Nel diagramma le linee ROSSE collegano i percorsi SII e Ha, le linee VERDI il percorso OIII, e le linee CIANO le connessioni tra narrowband e broadband reference. I riquadri in basso mostrano le finestre del script PCS con i parametri di sottrazione per ciascun canale.",
+    "vantaggio": "Produce colori SHO più puliti rispetto alla mappatura diretta perché rimuove la contaminazione del continuo stellare da ciascun canale"
+  },
+
+  "PCS_Simplified_SHO": {
+    "name": "Photometric Continuum Subtraction — SHO Semplificata",
+    "description": "Versione semplificata della PCS per SHO: NON richiede dati broadband RGB separati. Lo script stima internamente il continuo basandosi sulle relazioni tra i canali narrowband stessi.",
+    "type": "script_reference",
+    "channels_input": ["SII", "Ha", "OIII"],
+    "channels_output": ["SII_emission", "Ha_emission", "OIII_emission"],
+    "steps": [
+      {"step": "1. PCS self-calibrated SII", "desc": "Sottrazione continuo da SII usando stima interna"},
+      {"step": "2. PCS self-calibrated Ha", "desc": "Sottrazione continuo da Ha"},
+      {"step": "3. PCS self-calibrated OIII", "desc": "Sottrazione continuo da OIII"},
+      {"step": "4. Mappatura SHO", "desc": "PixelMath: R=SII, G=Ha, B=OIII (emissioni pure)"}
+    ],
+    "nota": "Meno precisa della versione completa ma utilizzabile quando non si hanno dati broadband R/G/B. I riquadri del diagramma mostrano finestre PCS con parametri self-calibration attivati.",
+    "quando_usare": "Quando si hanno SOLO filtri narrowband SII, Ha, OIII senza broadband"
+  },
+
+  "PCS_Simplified_HaOIII": {
+    "name": "Photometric Continuum Subtraction — HaOIII Semplificata",
+    "description": "PCS semplificata per soli due canali narrowband Ha + OIII. Adatta per filtri duoband o due filtri narrowband separati.",
+    "type": "script_reference",
+    "channels_input": ["Ha", "OIII"],
+    "channels_output": ["Ha_emission", "OIII_emission"],
+    "steps": [
+      {"step": "1. PCS su Ha", "desc": "Sottrazione continuo da Ha (stima self-calibrated)"},
+      {"step": "2. PCS su OIII", "desc": "Sottrazione continuo da OIII"},
+      {"step": "3. Mappatura HOO", "desc": "PixelMath: R=Ha_emission, G=OIII_emission, B=OIII_emission"}
+    ],
+    "nota": "Per chi usa filtri duoband (es. Optolong L-eXtreme) o due filtri narrowband separati Ha + OIII senza SII"
+  },
+
+  "PCS_Simplified_Ha": {
+    "name": "Photometric Continuum Subtraction — Solo Ha Semplificata",
+    "description": "PCS semplificata per un solo canale Ha. Il caso più semplice: sottrae il continuo dalla Ha usando il canale R broadband come riferimento.",
+    "type": "script_reference",
+    "channels_input": ["Ha", "R"],
+    "channels_output": ["Ha_emission"],
+    "steps": [
+      {"step": "1. PCS su Ha con riferimento R", "desc": "Usa il canale R broadband per stimare e sottrarre il continuo stellare da Ha"},
+      {"step": "2. Iniezione", "desc": "PixelMath: R_new = R + k * Ha_emission"}
+    ],
+    "nota": "Caso più semplice, ideale per chi ha solo un filtro Ha aggiuntivo rispetto ai classici L/R/G/B. Risultati superiori a LinearFit per l'iniezione Ha→R."
+  },
+
+
+  "_comment_legend": "=== LEGENDA ICONE DEI DIAGRAMMI ===",
+
+  "legend": {
+    "description": "Mappatura delle icone e colori utilizzati in tutti i diagrammi di workflow di Bernhard",
+
+    "gradient_correction": {
+      "icon": "Pentagono blu con sfumatura",
+      "tools": ["DynamicBackgroundExtraction (DBE)", "AutomaticBackgroundExtraction (ABE)", "GraXpert"],
+      "desc": "Correzione del gradiente di sfondo — rimozione vignettatura e gradienti luminosi"
+    },
+    "noise_reduction": {
+      "icon": "Quadrato con rumore/grana",
+      "tools": ["NoiseXTerminator (NXT)", "MultiscaleMedianTransform (MMT)"],
+      "symbol": "N",
+      "desc": "Riduzione del rumore. La lettera N appare nei diagrammi vicino a questo step"
+    },
+    "deconvolution": {
+      "icon": "Stella appuntita → stella pulita",
+      "tools": ["BlurXTerminator (BXT)", "Deconvolution"],
+      "symbol": "B",
+      "desc": "Deconvoluzione per migliorare risoluzione e rimuovere aberrazioni. La lettera B appare nei diagrammi"
+    },
+    "star_separation": {
+      "icon": "Freccia che separa stelle dall'immagine",
+      "tools": ["StarXTerminator (SXT)", "StarNet2"],
+      "symbol": "S",
+      "desc": "Separazione stelle — produce starless + star layer. La lettera S nei diagrammi"
+    },
+    "color_calibration": {
+      "icon": "Diagramma spettrale / istogramma colorato",
+      "tools": ["SpectrophotometricColorCalibration (SPCC)", "PhotometricColorCalibration (PCC)", "ColorCalibration"],
+      "desc": "Calibrazione fotometrica del colore"
+    },
+    "channel_combination": {
+      "icon": "Tre quadrati RGB sovrapposti",
+      "tools": ["ChannelCombination", "LRGBCombination"],
+      "desc": "Combinazione di canali in composito colore"
+    },
+    "stretch": {
+      "icon": "Curva a S / istogramma",
+      "tools": ["GeneralizedHyperbolicStretch (GHS)", "HistogramTransformation (HT)", "AutoHistogramStretch"],
+      "symbol": "SS (nei riquadri rosa/magenta)",
+      "desc": "Stretch non-lineare — il riquadro ROSA/MAGENTA indica che l'immagine passa da lineare a non-lineare"
+    },
+    "curves": {
+      "icon": "Curva con punti di controllo",
+      "tools": ["CurvesTransformation"],
+      "desc": "Regolazione curve di luminosità, saturazione e colore"
+    },
+    "continuum_subtraction": {
+      "icon": "Finestra script con parametri",
+      "tools": ["LinearFit + PixelMath", "Photometric Continuum Subtraction (PCS)"],
+      "desc": "Sottrazione del continuo stellare dai canali narrowband"
+    },
+    "hdr_compression": {
+      "icon": "Immagine con livelli di grigio compressi",
+      "tools": ["HDRMultiscaleTransform (HDRMT)"],
+      "desc": "Compressione della gamma dinamica per recuperare dettagli nel nucleo di galassie/nebulose"
+    },
+    "local_contrast": {
+      "icon": "Quadrato con dettagli enfatizzati",
+      "tools": ["LocalHistogramEqualization (LHE)", "UnsharpMask"],
+      "desc": "Aumento del contrasto locale e micro-dettagli"
+    },
+    "color_correction": {
+      "icon": "Cerchi colorati sovrapposti",
+      "tools": ["SCNR", "ColorSaturation", "ColorMask"],
+      "desc": "Correzione e saturazione selettiva del colore"
+    },
+    "screen_blend_stars": {
+      "icon": "PixelMath con formula screen",
+      "tools": ["PixelMath: ~(~starless * ~stars)"],
+      "desc": "Reintegrazione delle stelle nell'immagine tramite blend mode 'screen'. Formula: ~(~starless * ~stars)"
+    },
+    "operations_on_stars": {
+      "icon": "Stella con operazioni",
+      "tools": ["CurvesTransformation (su stars)", "GHS (su stars)"],
+      "desc": "Operazioni specifiche sul layer stelle prima della reintegrazione (ridimensionamento, colore, stretch)"
+    },
+    "image_transfer_function": {
+      "icon": "Riquadro viola/magenta",
+      "tools": ["ScreenTransferFunction (STF)", "Preview"],
+      "desc": "Funzione di trasferimento per visualizzazione — NON modifica i dati, solo la vista"
+    },
+    "crop_and_rotation": {
+      "icon": "Forbici / cornice",
+      "tools": ["DynamicCrop", "Crop"],
+      "desc": "Ritaglio e rotazione dell'immagine"
+    }
+  },
+
+  "_comment_line_colors": "=== COLORI DELLE LINEE NEI DIAGRAMMI ===",
+
+  "line_colors": {
+    "giallo_arancione": "Flusso principale del processo (percorso dati primario)",
+    "rosso": "Percorso alternativo o ramo critico (es. canale narrowband separato)",
+    "rosa_magenta": "Riquadro/percorso che indica la TRANSIZIONE da lineare a non-lineare (lo stretch)",
+    "verde": "Percorso dei dati OIII nei workflow narrowband",
+    "ciano_azzurro": "Connessioni di riferimento / maschere / dati ausiliari",
+    "bianco": "Percorso dati generico o secondario"
+  },
+
+  "_comment_warning": "=== AVVERTENZA PRE-ELABORAZIONE ===",
+
+  "before_processing": {
+    "title": "BEFORE PROCESSING — Prima dell'elaborazione",
+    "description": "Avvertenza critica di Bernhard: le immagini devono essere preparate PRIMA di iniziare qualsiasi workflow",
+    "prerequisiti": [
+      {
+        "step": "1. Stacking completato",
+        "desc": "Tutti i sub-frame devono essere già stati stackati (integrati) per ogni canale. I workflow partono dai master integrati, NON dai singoli sub."
+      },
+      {
+        "step": "2. Registrazione dei master",
+        "desc": "Se i master di canali diversi non sono registrati tra loro (allineati), registrarli con StarAlignment usando un canale come riferimento (tipicamente L o Ha)"
+      },
+      {
+        "step": "3. Crop degli stack registrati",
+        "desc": "Dopo la registrazione, ritagliare (DynamicCrop) tutti i master per rimuovere i bordi neri/non validi creati dall'allineamento"
+      }
+    ],
+    "flusso": "Sub-frames → Stacking (WBPP/ImageIntegration) → StarAlignment (registrazione inter-canale) → DynamicCrop → Master pronti per il workflow"
+  }
+}

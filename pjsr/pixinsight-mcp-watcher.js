@@ -6,7 +6,9 @@
 // ImageSolver Library (loaded at preprocessor time for plate solving)
 // ============================================================================
 
+#ifndef __PJSR_USE_STAR_DETECTOR_V2
 #define __PJSR_USE_STAR_DETECTOR_V2
+#endif
 
 #include <pjsr/BRQuadTree.jsh>
 #include <pjsr/ColorSpace.jsh>
@@ -34,17 +36,23 @@
 #define STAR_CSV_FILE   (File.systemTempDirectory + "/stars-mcp.csv")
 
 // Include AdP dependencies then ImageSolver in library mode
-#include "/Applications/PixInsight/src/scripts/AdP/Projections.js"
-#include "/Applications/PixInsight/src/scripts/AdP/WCSmetadata.jsh"
-#include "/Applications/PixInsight/src/scripts/AdP/AstronomicalCatalogs.jsh"
-#include "/Applications/PixInsight/src/scripts/AdP/CommonUIControls.js"
-#include "/Applications/PixInsight/src/scripts/AdP/SearchCoordinatesDialog.js"
-#include "/Applications/PixInsight/src/scripts/AdP/CatalogDownloader.js"
+#include "C:/Program Files/PixInsight/src/scripts/AdP/Projections.js"
+#include "C:/Program Files/PixInsight/src/scripts/AdP/WCSmetadata.jsh"
+#include "C:/Program Files/PixInsight/src/scripts/AdP/AstronomicalCatalogs.jsh"
+#include "C:/Program Files/PixInsight/src/scripts/AdP/CommonUIControls.js"
+#include "C:/Program Files/PixInsight/src/scripts/AdP/SearchCoordinatesDialog.js"
+#include "C:/Program Files/PixInsight/src/scripts/AdP/CatalogDownloader.js"
 
 #define USE_SOLVER_LIBRARY
-#include "/Applications/PixInsight/src/scripts/AdP/ImageSolver.js"
+// ImageSolver.js redefines __PJSR_USE_STAR_DETECTOR_V2 unconditionally.
+// Undef our earlier define so PJSR doesn't print a "redefinition of macro" warning.
+// (We needed it set above for <pjsr/StarDetector.jsh> to pick V2.)
+#undef __PJSR_USE_STAR_DETECTOR_V2
+#include "C:/Program Files/PixInsight/src/scripts/AdP/ImageSolver.js"
 
+#ifndef SETTINGS_MODULE_SCRIPT
 #define SETTINGS_MODULE_SCRIPT "SOLVER"
+#endif
 
 // ============================================================================
 // Configuration
@@ -132,9 +140,30 @@ function handleOpenImage(command) {
    if (windows.length === 0) {
       throw new Error("Failed to open image: " + filePath);
    }
-   var w = windows[0];
-   w.show();
-   var v = w.mainView;
+   // XISF files often contain auxiliary views (crop_mask, etc). PixInsight returns
+   // them all and order is not guaranteed. Pick the first non-mask window as the
+   // "real" image, then force-close every other window returned by this open call.
+   var primary = null;
+   var auxiliary = [];
+   for (var i = 0; i < windows.length; ++i) {
+      var wi = windows[i];
+      if (wi.isNull) continue;
+      var id = wi.mainView.id;
+      if (primary === null && id.indexOf("crop_mask") < 0 && id.indexOf("_mask") < 0) {
+         primary = wi;
+      } else {
+         auxiliary.push(wi);
+      }
+   }
+   // Fall back to first if every returned window looks like a mask
+   if (primary === null) primary = windows[0];
+   // Close auxiliary windows so they don't leak into PixInsight memory or collide
+   // with view IDs in subsequent runs
+   for (var j = 0; j < auxiliary.length; ++j) {
+      try { auxiliary[j].forceClose(); } catch (e) {}
+   }
+   primary.show();
+   var v = primary.mainView;
    var img = v.image;
    return {
       status: "success",
@@ -142,9 +171,10 @@ function handleOpenImage(command) {
          id: v.id,
          width: img.width,
          height: img.height,
-         channels: img.numberOfChannels
+         channels: img.numberOfChannels,
+         closedAuxiliaryViews: auxiliary.length
       },
-      message: "Opened " + v.id
+      message: "Opened " + v.id + (auxiliary.length > 0 ? " (closed " + auxiliary.length + " auxiliary window(s))" : "")
    };
 }
 
@@ -583,12 +613,30 @@ function processNextCommand() {
    // Process the first command
    var filePath = files[0];
    var commandJson, command;
+   var maxRetries = 5;
+   var readOk = false;
 
-   try {
-      commandJson = readTextFile(filePath);
-      command = JSON.parse(commandJson);
-   } catch (e) {
-      console.criticalln("[MCP Watcher] Failed to parse command file: " + filePath + " - " + e.message);
+   for (var i = 0; i < maxRetries; ++i) {
+      try {
+         commandJson = readTextFile(filePath);
+         if (commandJson && commandJson.length > 0) {
+            command = JSON.parse(commandJson);
+            if (command && command.id && command.tool) {
+               readOk = true;
+               break;
+            }
+         }
+      } catch (e) {
+         // File might be locked or mid-write. Wait and retry.
+         if (i < maxRetries - 1) {
+            msleep(100);
+            processEvents();
+         }
+      }
+   }
+
+   if (!readOk) {
+      console.criticalln("[MCP Watcher] Failed to read or parse command file after " + maxRetries + " retries: " + filePath);
       deleteFile(filePath);
       return true;
    }
@@ -640,6 +688,55 @@ function processNextCommand() {
    return true;
 }
 
+// Global flag set by the control dialog (Ctrl+Shift+Q or its Stop button)
+var MCP_USER_STOP_REQUESTED = false;
+
+// Lightweight non-modal control dialog with a Stop button + Ctrl+Shift+Q hotkey.
+// Shown briefly at startup; remains alive in parallel with the main polling loop
+// because PJSR processes its events whenever the loop calls processEvents().
+function MCPControlDialog() {
+   this.__base__ = Dialog;
+   this.__base__();
+
+   this.windowTitle = "MCP Watcher Control";
+   this.minWidth = 360;
+
+   this.statusLabel = new Label(this);
+   this.statusLabel.text = "Watcher running. Press Ctrl+Shift+Q here, or click Stop, to halt gracefully.";
+   this.statusLabel.wordWrapping = true;
+
+   var self = this;
+   this.stopButton = new PushButton(this);
+   this.stopButton.text = "Stop Watcher";
+   this.stopButton.icon = this.scaledResource(":/icons/cancel.png");
+   this.stopButton.onClick = function () {
+      MCP_USER_STOP_REQUESTED = true;
+      console.warningln("[MCP Watcher] Stop requested via dialog button.");
+      self.cancel();
+   };
+
+   // Intercept keypresses on the dialog: Ctrl+Shift+Q -> stop watcher.
+   // KeyModifier_Control = 0x04000000, KeyModifier_Shift = 0x02000000 in PJSR.
+   this.onKeyPress = function (key, modifiers) {
+      var ctrl  = (modifiers & 0x04000000) !== 0;
+      var shift = (modifiers & 0x02000000) !== 0;
+      // Key.Q is 0x51 in PJSR (Qt-compatible)
+      if (ctrl && shift && (key === 0x51 || key === 81)) {
+         MCP_USER_STOP_REQUESTED = true;
+         console.warningln("[MCP Watcher] Stop requested via Ctrl+Shift+Q.");
+         self.cancel();
+      }
+   };
+
+   this.sizer = new VerticalSizer;
+   this.sizer.margin = 8;
+   this.sizer.spacing = 6;
+   this.sizer.add(this.statusLabel);
+   this.sizer.add(this.stopButton);
+   this.adjustToContents();
+}
+MCPControlDialog.prototype = new Dialog;
+
 function runWatcher() {
    // Ensure directories exist
    ensureDirectory(BRIDGE_DIR);
@@ -651,18 +748,29 @@ function runWatcher() {
    console.noteln("  PixInsight MCP Watcher v" + WATCHER_VERSION);
    console.noteln("  Bridge: " + BRIDGE_DIR);
    console.noteln("  Polling every " + POLL_INTERVAL_MS + "ms");
-   console.noteln("  Ctrl+F11 to abort");
+   console.noteln("  Stop:   Ctrl+F11 (force) | Ctrl+Shift+Q on control dialog | sentinel file");
    console.noteln("===========================================");
 
    var commandCount = 0;
-
    console.show();
 
-   // Graceful shutdown: check for sentinel file
+   // Try to spawn the non-modal control dialog. If something goes wrong (e.g. a
+   // headless session), fall back to console-only stop methods.
+   var ctrlDialog = null;
+   try {
+      ctrlDialog = new MCPControlDialog();
+      ctrlDialog.show(); // non-modal — returns immediately, dialog stays alive
+   } catch (e) {
+      console.warningln("[MCP Watcher] Could not create control dialog: " + e.message);
+      console.noteln("[MCP Watcher] Use Ctrl+F11 or write " + BRIDGE_DIR + "/shutdown to stop.");
+   }
+
+   // Graceful shutdown: check for sentinel file or user stop request
    var SHUTDOWN_FILE = BRIDGE_DIR + "/shutdown";
 
    function shouldShutdown() {
       if (console.abortRequested) return true;
+      if (MCP_USER_STOP_REQUESTED) return true;
       if (File.exists(SHUTDOWN_FILE)) {
          try { File.remove(SHUTDOWN_FILE); } catch(e) {}
          return true;

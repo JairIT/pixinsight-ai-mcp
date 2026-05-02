@@ -556,6 +556,15 @@ Never say only "looks good." Say things like:
 - "Core separation improved in C but D defines the synthetic boundary"
 - "Star reduction remains timid across all variants"
 
+**MANDATORY incremental save_memory** — as soon as you decide a Branch winner
+(do NOT wait for Phase 9), call save_memory at level="type" with:
+- title: "Branch X winner for <classification>"
+- content: tool/parameter combo that won + what defined the rejection boundary
+- tags: ["branch_X", "winner"]
+This is critical: if the run is interrupted by rate-limit or crash, the next
+resume needs the lesson. Phase 9 will do a final consolidation, but per-branch
+memory must be written here.
+
 # ======================================================================
 # PHASE 4 — OPTIONAL NARROW REFINEMENT
 # ======================================================================

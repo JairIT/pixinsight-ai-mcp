@@ -17,9 +17,9 @@
 const STATE_BUDGET_CAPS = {
   assess: 15,
   generate_candidates: 100,
-  compose: 50,
+  compose: 100,
   repair: 15,
-  finalize: 20,
+  finalize: 40,
 };
 
 // ---------------------------------------------------------------------------
@@ -104,6 +104,8 @@ const STATE_TOOLS = {
   finalize: new Set([
     'finish',
     'run_pixelmath', 'run_curves', 'continuous_clamp',
+    'star_protected_blend', 'star_screen_blend', 'restore_star_color',
+    'apply_mask', 'remove_mask', 'create_luminance_mask', 'create_adaptive_zone_masks',
     'save_variant', 'save_and_show_preview', 'save_memory',
     'get_image_stats', 'measure_subject_detail', 'measure_uniformity',
     'check_saturation', 'check_star_quality', 'check_ringing',

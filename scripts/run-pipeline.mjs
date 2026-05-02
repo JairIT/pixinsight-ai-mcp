@@ -50,7 +50,7 @@ function loadConfig() {
     }
     return cfg;
   }
-  // Pure fallback — build config from hardcoded values
+  // Pure fallback â€” build config from hardcoded values
   log('No config file found, using hardcoded defaults.');
   return {
     version: 2, name: 'RosettaNebula HaLRGB',
@@ -94,7 +94,7 @@ function loadConfig() {
 let CFG;
 
 function getStep(id) { return CFG.steps.find(s => s.id === id); }
-// Steps default to DISABLED if not in config — prevents surprise hardcoded steps from running
+// Steps default to DISABLED if not in config â€” prevents surprise hardcoded steps from running
 // Only steps explicitly listed in the config with enabled:true will execute
 function isEnabled(id) { const s = getStep(id); return s ? s.enabled : false; }
 function P(id) { const s = getStep(id); return s ? s.params : {}; }
@@ -124,10 +124,10 @@ async function saveCheckpoint(stepId) {
     const r = await pjsr(`
       var w = ImageWindow.windowById('${viewId}');
       if (w.isNull) throw new Error('View not found: ${viewId}');
-      var p = '${filePath.replace(/'/g, "\\'")}';
+      var p = '${filePath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
       if (File.exists(p)) File.remove(p);
       w.saveAs(p, false, false, false, false);
-      // saveAs may rename view to match filename — rename back to original
+      // saveAs may rename view to match filename â€” rename back to original
       if (w.mainView.id !== '${viewId}') {
         w.mainView.id = '${viewId}';
       }
@@ -247,7 +247,7 @@ async function createMask(sourceViewId, maskId, blur = 5, clipLow = 0.10) {
 // Create luminance mask from a COLOR view
 async function createLumMask(sourceViewId, maskId, blur = 5, clipLow = 0.10, gamma = 1.0) {
   // Step 1: Query dimensions (PJSR Image.width/height don't pass cleanly to ImageWindow constructor)
-  // NOTE: ImageWindow.windowById() always returns an object — use .isNull to check
+  // NOTE: ImageWindow.windowById() always returns an object â€” use .isNull to check
   const dimR = await pjsr(`
     var srcW = ImageWindow.windowById('${sourceViewId}');
     if (srcW.isNull) throw new Error('Source not found: ${sourceViewId}. Windows: ' + ImageWindow.windows.map(function(w){return w.mainView.id;}).join(','));
@@ -538,7 +538,7 @@ async function runABE(viewId, opts = {}) {
 // ============================================================================
 const PREVIEW_DIR = path.join(home, '.pixinsight-mcp', 'previews');
 
-// Steps that run on linear data (before stretch) — previews need auto-stretch
+// Steps that run on linear data (before stretch) â€” previews need auto-stretch
 const LINEAR_STEPS = new Set([
   'align', 'combine_rgb', 'gc', 'abe', 'abe_deg2', 'bxt_correct', 'plate_solve', 'spcc', 'scnr',
   'bxt_sharpen', 'nxt_pass1', 'sxt', 'ha_gc', 'ha_bxt_correct', 'ha_nxt_linear', 'ha_bxt_sharpen',
@@ -548,7 +548,7 @@ const LINEAR_STEPS = new Set([
 async function savePreview(viewId, stepId) {
   const previewPath = path.join(PREVIEW_DIR, stepId + '.jpg');
   const isLinear = LINEAR_STEPS.has(stepId);
-  log(`    [preview] Exporting ${stepId} (${isLinear ? 'linear→auto-stretch' : 'non-linear'})...`);
+  log(`    [preview] Exporting ${stepId} (${isLinear ? 'linearâ†’auto-stretch' : 'non-linear'})...`);
 
   try {
     // Clone to temp image, auto-stretch if linear, resize, save JPEG, close
@@ -594,11 +594,11 @@ async function savePreview(viewId, stepId) {
       // Full resolution export (no resize)
 
       // Ensure preview dir exists
-      var dir = '${PREVIEW_DIR}';
+      var dir = '${PREVIEW_DIR.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
       if (!File.directoryExists(dir)) File.createDirectory(dir, true);
 
       // Save as JPEG
-      var p = '${previewPath}';
+      var p = '${previewPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
       if (File.exists(p)) File.remove(p);
       tmp.saveAs(p, false, false, false, false);
       tmp.forceClose();
@@ -660,24 +660,24 @@ const MEM_ABORT_MB = 8000;
 async function checkMemory(stepId) {
   try {
     const { execSync } = await import('child_process');
-    const out = execSync("ps aux | grep '[P]ixInsight.app' | awk '{s+=$6} END{print s}'").toString().trim();
+    const out = execSync('powershell -NoProfile -Command "[math]::Round((Get-Process PixInsight -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum / 1024)"').toString().trim();
     const memKB = parseInt(out, 10);
     if (!memKB) return;
     const memMB = Math.round(memKB / 1024);
     if (memMB > MEM_ABORT_MB) {
-      log(`  [MEMORY] CRITICAL: PixInsight using ${memMB}MB — saving checkpoint and aborting`);
+      log(`  [MEMORY] CRITICAL: PixInsight using ${memMB}MB â€” saving checkpoint and aborting`);
       await saveCheckpoint(stepId);
       log(`  [MEMORY] Restart PixInsight and re-run with: --restart-from ${stepId}`);
       process.exit(2);
     } else if (memMB > MEM_WARN_MB) {
-      log(`  [MEMORY] WARNING: PixInsight using ${memMB}MB — purging undo history`);
+      log(`  [MEMORY] WARNING: PixInsight using ${memMB}MB â€” purging undo history`);
       // Purge undo history on all live images + force GC
       for (const [branch, viewId] of Object.entries(liveImages)) {
         await purgeUndoHistory(viewId);
       }
       await pjsr('gc(); processEvents();');
       // Re-check
-      const out2 = execSync("ps aux | grep '[P]ixInsight.app' | awk '{s+=$6} END{print s}'").toString().trim();
+      const out2 = execSync('powershell -NoProfile -Command "[math]::Round((Get-Process PixInsight -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum / 1024)"').toString().trim();
       const memMB2 = Math.round(parseInt(out2, 10) / 1024);
       log(`  [MEMORY] After purge: ${memMB2}MB`);
     } else {
@@ -744,7 +744,7 @@ async function autoStretch(viewId, targetBg = 0.25) {
 
 // ============================================================================
 // Seti Statistical Stretch (faithful port of statisticalstretch.js v2.3)
-// By Franklin Marek (SetiAstro) — CC BY-NC 4.0
+// By Franklin Marek (SetiAstro) â€” CC BY-NC 4.0
 // Handles both mono (L_work) and color (RGB) images with proper expressions.
 // ============================================================================
 async function setiStretch(viewId, opts = {}) {
@@ -816,7 +816,7 @@ async function setiStretch(viewId, opts = {}) {
     `);
     if (r.status === 'error') { log(`      WARN step1: ${r.error.message}`); break; }
 
-    // Step 2: Midtones transfer (closed-form MTF mapping median → targetMedian)
+    // Step 2: Midtones transfer (closed-form MTF mapping median â†’ targetMedian)
     let mtfExpr, mtfSymbols;
     if (isColor) {
       // Color linked: use average of 3 channel medians as single median
@@ -1026,11 +1026,11 @@ function buildGHSExpr(c) {
 function ghsCode(viewId, orgD, B, SP, LP, HP) {
   // Validate: HP must be > SP, LP must be < SP
   if (HP <= SP) {
-    log(`    WARN: GHS skipped — HP (${HP}) must be > SP (${SP})`);
+    log(`    WARN: GHS skipped â€” HP (${HP}) must be > SP (${SP})`);
     return '/* HP<=SP, skipped */';
   }
   if (LP >= SP) {
-    log(`    WARN: GHS skipped — LP (${LP}) must be < SP (${SP})`);
+    log(`    WARN: GHS skipped â€” LP (${LP}) must be < SP (${SP})`);
     return '/* LP>=SP, skipped */';
   }
   const c = computeGHSCoefficients(orgD, B, SP, LP, HP);
@@ -1038,7 +1038,7 @@ function ghsCode(viewId, orgD, B, SP, LP, HP) {
   const expr = buildGHSExpr(c);
   // Safety check: if NaN leaked into the expression, skip
   if (expr.includes('NaN') || expr.includes('Infinity')) {
-    log(`    WARN: GHS produced NaN/Infinity coefficients — skipped`);
+    log(`    WARN: GHS produced NaN/Infinity coefficients â€” skipped`);
     return '/* NaN coefficients, skipped */';
   }
   return `
@@ -1065,7 +1065,7 @@ const SONY_IMX411_QE = [[402,.7219],[404,.7367],[406,.75],[408,.7618],[410,.7751
 const WHITE_REF_AVG_SPIRAL = "200.5,0.0715066,201.5,0.0689827,202.5,0.0720216,203.5,0.0685511,204.5,0.0712370,205.5,0.0680646,206.5,0.0683024,207.4,0.0729174,207.8,0.0702124,208.5,0.0727025,209.5,0.0688880,210.5,0.0690528,211.5,0.0697566,212.5,0.0705508,213.5,0.0654581,214.5,0.0676317,215.5,0.0699038,216.5,0.0674922,217.5,0.0668344,218.5,0.0661763,219.5,0.0690803,220.5,0.0670864,221.5,0.0635644,222.5,0.0619833,223.5,0.0668687,224.5,0.0640725,225.5,0.0614358,226.5,0.0628698,227.5,0.0649014,228.5,0.0673391,229.5,0.0638038,230.5,0.0643234,231.5,0.0614849,232.5,0.0493110,233.5,0.0574873,234.5,0.0555616,235.5,0.0609369,236.5,0.0557384,237.5,0.0578991,238.5,0.0536321,239.5,0.0575370,240.5,0.0555389,241.5,0.0571506,242.5,0.0615309,243.5,0.0595363,244.5,0.0634798,245.5,0.0628886,246.5,0.0622975,247.5,0.0600475,248.5,0.0608933,249.5,0.0580972,250.5,0.0653082,251.3,0.0576207,251.8,0.0588533,252.5,0.0566401,253.5,0.0582714,254.5,0.0575809,255.5,0.0633762,256.5,0.0610093,257.5,0.0652874,258.5,0.0642648,259.5,0.0632596,260.5,0.0609384,261.5,0.0600490,262.5,0.0636409,263.5,0.0682040,264.5,0.0754600,265.5,0.0806341,266.5,0.0699754,267.5,0.0739405,268.5,0.0755243,269.5,0.0697483,270.5,0.0736132,271.5,0.0678854,272.5,0.0663086,273.5,0.0709825,274.5,0.0602999,275.5,0.0630128,276.5,0.0669431,277.5,0.0701399,278.5,0.0641577,279.5,0.0511231,280.5,0.0550197,281.5,0.0692974,282.5,0.0753517,283.5,0.0723537,284.5,0.0679725,285.5,0.0634174,286.5,0.0742486,287.5,0.0783316,288.5,0.0771108,289.5,0.0801337,291,0.0914252,293,0.0862422,295,0.0838485,297,0.0858467,299,0.0865643,301,0.0875161,303,0.0893837,305,0.0905257,307,0.0935800,309,0.0934870,311,0.0982195,313,0.0953176,315,0.0961554,317,0.0995933,319,0.0924967,321,0.0978345,323,0.0907337,325,0.1054383,327,0.1143168,329,0.1135342,331,0.1106139,333,0.1119505,335,0.1099062,337,0.0967928,339,0.1022504,341,0.1039447,343,0.1063681,345,0.1091599,347,0.1109753,349,0.1181664,351,0.1232860,353,0.1163073,355,0.1267769,357,0.1035215,359,0.1042786,361,0.1176823,363,0.1219479,364,0.1250342,365,0.1363934,367,0.1407033,369,0.1288466,371,0.1379791,373,0.1127623,375,0.1318217,377,0.1528880,379,0.1670432,381,0.1727864,383,0.1243124,385,0.1639393,387,0.1724457,389,0.1520460,391,0.2043430,393,0.1427526,395,0.1870668,397,0.1244026,399,0.2329267,401,0.2556144,403,0.2542109,405,0.2491356,407,0.2379803,409,0.2541684,411,0.2279309,413,0.2533629,415,0.2557223,417,0.2584198,419,0.2560216,421,0.2587210,423,0.2498130,425,0.2609755,427,0.2495886,429,0.2412927,431,0.2182856,433,0.2579985,435,0.2483036,437,0.2928112,439,0.2713431,441,0.2828921,443,0.2975108,445,0.3012513,447,0.3161393,449,0.3221464,451,0.3585586,453,0.3219299,455,0.3334392,457,0.3568741,459,0.3412296,461,0.3498501,463,0.3424920,465,0.3478877,467,0.3611478,469,0.3560448,471,0.3456585,473,0.3587672,475,0.3690553,477,0.3657369,479,0.3671625,481,0.3666357,483,0.3761265,485,0.3466382,487,0.3121751,489,0.3651561,491,0.3688824,493,0.3627420,495,0.3786295,497,0.3733906,499,0.3510300,501,0.3338136,503,0.3540298,505,0.3527861,507,0.3680833,509,0.3507047,511,0.3597249,513,0.3486136,515,0.3372089,517,0.3152444,519,0.3257755,521,0.3499922,523,0.3744245,525,0.3907778,527,0.3490228,529,0.3972061,531,0.4203442,533,0.3740999,535,0.4084084,537,0.4070036,539,0.3993480,541,0.3942389,543,0.4010466,545,0.4128880,547,0.4055525,549,0.4094232,551,0.4053814,553,0.4201633,555,0.4269231,557,0.4193749,559,0.4105311,561,0.4257824,563,0.4239540,565,0.4310873,567,0.4218358,569,0.4360353,571,0.4229342,573,0.4583894,575,0.4425389,577,0.4481210,579,0.4320856,581,0.4507180,583,0.4645862,585,0.4513373,587,0.4516404,589,0.4033701,591,0.4466167,593,0.4513267,595,0.4524209,597,0.4613319,599,0.4546841,601,0.4499895,603,0.4631190,605,0.4724762,607,0.4724962,609,0.4569794,611,0.4599737,613,0.4363290,615,0.4488329,617,0.4267759,619,0.4545143,621,0.4514890,623,0.4384229,625,0.4256613,627,0.4470943,629,0.4565981,631,0.4458333,633,0.4533333,635,0.4546457,637,0.4535446,639,0.4638791,641,0.4561002,643,0.4617287,645,0.4594083,647,0.4597119,649,0.4517238,651,0.4686735,653,0.4686423,655,0.4544898,657,0.4255737,659,0.4640177,661,0.4711876,663,0.4679153,665,0.4689913,667,0.4592265,669,0.4668144,671,0.4498947,673,0.4629239,675,0.4559567,677,0.4596584,679,0.4549789,681,0.4586439,683,0.4653622,685,0.4543475,687,0.4632128,689,0.4711164,691,0.4709973,693,0.4685415,695,0.4696455,697,0.4769241,699,0.4760169,701,0.4701294,703,0.4815669,705,0.4850302,707,0.4707895,709,0.4570604,711,0.4465777,713,0.4382957,715,0.4379654,717,0.4446168,719,0.4350767,721,0.4466714,723,0.4579113,725,0.4625222,727,0.4669903,729,0.4615551,731,0.4763299,733,0.4793147,735,0.4857778,737,0.4997366,739,0.4915129,741,0.4926212,743,0.5062475,745,0.5072637,747,0.5170334,749,0.5173594,751,0.5244106,753,0.5344788,755,0.5397524,757,0.5387203,759,0.5280215,761,0.5191969,763,0.5085395,765,0.4984095,767,0.4749347,769,0.4878839,771,0.4798119,773,0.4821991,775,0.4799906,777,0.4870453,779,0.4928744,781,0.4934236,783,0.4904677,785,0.4849491,787,0.4947343,789,0.4890020,791,0.4789132,793,0.4822390,795,0.4795733,797,0.4973323,799,0.4988779,801,0.5054210,803,0.5087054,805,0.5103235,807,0.5187602,809,0.5151330,811,0.5223530,813,0.5396030,815,0.5475528,817,0.5543915,819,0.5380259,821,0.5321401,823,0.5366753,825,0.5372011,827,0.5440262,829,0.5390591,831,0.5212784,833,0.5187033,835,0.5197124,837,0.5241092,839,0.5070799,841,0.5253056,843,0.5003658,845,0.4896143,847,0.4910508,849,0.4964088,851,0.4753377,853,0.4986498,855,0.4604553,857,0.5174022,859,0.5105171,861,0.5175606,863,0.5322153,865,0.5335880,867,0.4811849,869,0.5241390,871,0.5458069,873,0.5508025,875,0.5423946,877,0.5580108,879,0.5677047,881,0.5580099,883,0.5649928,885,0.5629494,887,0.5384574,889,0.5523318,891,0.5614248,893,0.5521309,895,0.5550786,897,0.5583751,899,0.5597844,901,0.5394855,903,0.5638478,905,0.5862635,907,0.5877920,909,0.5774965,911,0.5866240,913,0.5989106,915,0.5958623,917,0.5964975,919,0.6041389,921,0.5797449,923,0.5607401,925,0.5640816,927,0.5704267,929,0.5642119,931,0.5694372,933,0.5716141,935,0.5705180,937,0.5618458,939,0.5736730,941,0.5630236,943,0.5796418,945,0.5720721,947,0.5873186,949,0.5896322,951,0.5794164,953,0.5828271,955,0.5692468,957,0.5808756,959,0.5949017,961,0.5875516,963,0.5923656,965,0.5824188,967,0.5838008,969,0.5948942,971,0.5865689,973,0.5818128,975,0.5807992,977,0.5851036,979,0.5775164,981,0.5938626,983,0.5885816,985,0.5943664,987,0.5911885,989,0.5916490,991,0.5868101,993,0.5919505,995,0.5945270,997,0.5960248,999,0.5950870,1003,0.5948938,1007,0.5888742,1013,0.6006343,1017,0.5958836,1022,0.6004154,1028,0.6050616,1032,0.5995678,1038,0.5984462,1043,0.6035475,1048,0.5973678,1052,0.5940806,1058,0.5854267,1063,0.5827191,1068,0.5788137,1072,0.5843356,1078,0.5830553,1082,0.5762549,1087,0.5766769,1092,0.5759526,1098,0.5726978,1102,0.5718654,1108,0.5658845,1113,0.5661672,1117,0.5637793,1122,0.5660178,1128,0.5608876,1133,0.5622964,1138,0.5603359,1143,0.5563605,1147,0.5652205,1153,0.5656560,1157,0.5607483,1162,0.5540304,1167,0.5556068,1173,0.5604768,1177,0.5492890,1183,0.5464411,1187,0.5385652,1192,0.5489344,1198,0.5331419,1203,0.5451093,1207,0.5419047,1212,0.5443417,1218,0.5477119,1223,0.5460783,1227,0.5435469,1232,0.5413216,1237,0.5419156,1243,0.5360791,1248,0.5363784,1253,0.5330056,1258,0.5330475,1262,0.5312735,1267,0.5282075,1272,0.5301258,1278,0.5318302,1283,0.5143390,1288,0.5259125,1292,0.5214670,1298,0.5287547,1302,0.5231621,1308,0.5267800,1313,0.5167545,1318,0.5170787,1323,0.5186867,1328,0.5111090,1332,0.5122823,1338,0.5085013,1343,0.5118057,1347,0.5086671,1352,0.5063367,1357,0.5007655,1363,0.5001648,1367,0.5036531,1373,0.5066053,1377,0.5064235,1382,0.5083958,1388,0.5053201,1393,0.4855558,1397,0.4835752,1402,0.4799809,1408,0.4854351,1412,0.4802711,1418,0.4867642,1423,0.4831264,1428,0.4768633,1433,0.4864127,1438,0.4916220,1442,0.4807589,1448,0.4908799,1452,0.4878666,1457,0.4919060,1462,0.4832121,1467,0.4817380,1472,0.4788120,1477,0.4832511,1483,0.4873623,1488,0.4833546,1492,0.4970729,1498,0.4941945,1503,0.4882672,1507,0.4906435,1512,0.5011545,1517,0.5042579,1522,0.5053326,1528,0.5103188,1533,0.5104235,1537,0.5109443,1543,0.5088747,1548,0.5114602,1552,0.5078479,1557,0.4955375,1562,0.5020681,1567,0.5009384,1572,0.5130484,1578,0.4843262,1583,0.4878957,1587,0.4869790,1593,0.5039261,1598,0.4961504,1605,0.5016433,1615,0.5109383,1625,0.5010374,1635,0.5166810,1645,0.4997573,1655,0.5132085,1665,0.5045445,1675,0.5038381,1685,0.4979366,1695,0.5024966,1705,0.4946397,1715,0.4900714,1725,0.4820987,1735,0.4704836,1745,0.4675962,1755,0.4610580,1765,0.4542064,1775,0.4442880,1785,0.4394009,1795,0.4305704,1805,0.4214249,1815,0.4154385,1825,0.4121445,1835,0.4087068,1845,0.4004347,1855,0.3981439,1865,0.3898276,1875,0.3819086,1885,0.3837946,1895,0.3719080,1905,0.3783857,1915,0.3734775,1925,0.3706359,1935,0.3625896,1945,0.3552610,1955,0.3559292,1965,0.3516581,1975,0.3442642,1985,0.3424439,1995,0.3401458,2005,0.3400624,2015,0.3370426,2025,0.3310865,2035,0.3294150,2045,0.3300824,2055,0.3263510,2065,0.3238343,2075,0.3226433,2085,0.3196882,2095,0.3156795,2105,0.3170735,2115,0.3129192,2125,0.3107151,2135,0.3111934,2145,0.3083829,2155,0.3053164,2165,0.3011248,2175,0.2987932,2185,0.2973707,2195,0.2953015,2205,0.2894185,2215,0.2910636,2225,0.2855524,2235,0.2835412,2245,0.2813240,2255,0.2794243,2265,0.2746838,2275,0.2752567,2285,0.2700351,2295,0.2315953,2305,0.2464873,2315,0.2460988,2325,0.2138361,2335,0.2290047,2345,0.2216595,2355,0.1997312,2365,0.2151513,2375,0.2079374,2385,0.1903472,2395,0.2020694,2405,0.1988067,2415,0.1834113,2425,0.1912983,2435,0.1873909,2445,0.1783537,2455,0.1759682,2465,0.1784857,2475,0.1715942,2485,0.1573562,2495,0.1568707,2505,0.1598265";
 
 // Convert curve array [[w,v],[w,v],...] to flat CSV string "w1,v1,w2,v2,..."
-// SPCC expects String (CSV) for ALL curve properties — Arrays cause "invalid argument type: String expected"
+// SPCC expects String (CSV) for ALL curve properties â€” Arrays cause "invalid argument type: String expected"
 function curveToCSV(arr) {
   const parts = [];
   for (const p of arr) parts.push(p[0], p[1]);
@@ -1194,7 +1194,7 @@ async function run() {
       rgbW = viewR.width; rgbH = viewR.height;
       log('Identified: R=' + idR + ' G=' + idG + ' B=' + idB + (hasHa ? ' Ha=' + idHa : '') + (hasL ? ' L=' + idL : ''));
 
-      // Channel swap override — fixes mislabeled FITS FILTER keywords
+      // Channel swap override â€” fixes mislabeled FITS FILTER keywords
       // e.g. "channelSwap": "GB" or "GB,RG" for multiple swaps applied in order
       if (F.channelSwap) {
         const swaps = F.channelSwap.split(',').map(s => s.trim());
@@ -1213,7 +1213,7 @@ async function run() {
   let r;
   // ==== PHASE 0b: CHANNEL ALIGNMENT (StarAlignment) ====
   if (lOnlyMode && isEnabled('align')) {
-    log('\n==== PHASE 0b: CHANNEL ALIGNMENT (SKIPPED — L-only mode) ====');
+    log('\n==== PHASE 0b: CHANNEL ALIGNMENT (SKIPPED â€” L-only mode) ====');
   } else if (isEnabled('align') && !shouldSkip('align')) {
     log('\n==== PHASE 0b: CHANNEL ALIGNMENT (StarAlignment) ====');
     const alignDir = path.join(F.outputDir, 'aligned');
@@ -1225,14 +1225,14 @@ async function run() {
     ];
     if (hasHa) toAlign.push({ label: 'Ha', path: F.Ha });
     if (hasL) toAlign.push({ label: 'L', path: F.L });
-    const targetsJs = toAlign.map(t => "[true,true,'" + t.path.replace(/'/g, "\\'") + "']").join(',');
+    const targetsJs = toAlign.map(t => "[true,true,'" + t.path.replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "']").join(',');
     log('  Aligning ' + toAlign.map(t => t.label).join(', ') + ' to R...');
     r = await pjsr(`
       var P = new StarAlignment;
-      P.referenceImage = '${F.R.replace(/'/g, "\\'")}';
+      P.referenceImage = '${F.R.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
       P.referenceIsFile = true;
       P.targets = [${targetsJs}];
-      P.outputDirectory = '${alignDir.replace(/'/g, "\\'")}';
+      P.outputDirectory = '${alignDir.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}';
       P.outputSuffix = '_r';
       P.overwriteExistingFiles = true;
       P.onError = StarAlignment.prototype.Continue;
@@ -1317,7 +1317,7 @@ async function run() {
         log('  ' + label + ': GC improved uniformity ' + before.score.toFixed(6) + ' -> ' + after.score.toFixed(6));
         await closeImage(id + '_gc_bak');
       } else {
-        log('  ' + label + ': GC did NOT improve (' + before.score.toFixed(6) + ' -> ' + after.score.toFixed(6) + ') — reverting');
+        log('  ' + label + ': GC did NOT improve (' + before.score.toFixed(6) + ' -> ' + after.score.toFixed(6) + ') â€” reverting');
         await restoreFromClone(id, id + '_gc_bak');
         await closeImage(id + '_gc_bak');
       }
@@ -1327,7 +1327,7 @@ async function run() {
 
   // ==== PHASE 1: COMBINE + ALIGN Ha ====
   if (lOnlyMode && !shouldSkip('combine_rgb')) {
-    // L-only mode: clone L → targetName as grayscale working image
+    // L-only mode: clone L â†’ targetName as grayscale working image
     await maybeCheckpoint('combine_rgb');
     log('\n==== PHASE 1: L-ONLY SETUP ====');
     log('  Cloning L -> ' + targetName + ' (grayscale)...');
@@ -1440,7 +1440,7 @@ async function run() {
             if(v!==undefined&&v!==null)d.mainView.setPropertyValue(obsProps[p],v,t);}catch(e){}
         }
       }
-      ok ? 'WCS copied (has astrometry: '+d.hasAstrometricSolution+')' : 'WARN: No astrometric solution on R — SPCC may fail';
+      ok ? 'WCS copied (has astrometry: '+d.hasAstrometricSolution+')' : 'WARN: No astrometric solution on R â€” SPCC may fail';
     `);
     log('  ' + (r.status === 'ok' ? r.result : 'WARN: ' + (r.error?.message || 'unknown')));
 
@@ -1666,7 +1666,7 @@ async function run() {
 
   // ==== PHASE 4: SPCC + SCNR ====
   if (lOnlyMode && isEnabled('spcc')) {
-    log('\n==== PHASE 4: SPCC (SKIPPED — L-only mode) ====');
+    log('\n==== PHASE 4: SPCC (SKIPPED â€” L-only mode) ====');
   } else if (isEnabled('spcc') && !shouldSkip('spcc')) {
     await maybeCheckpoint('spcc');
     const spccP = P('spcc');
@@ -1684,7 +1684,7 @@ async function run() {
     log('  ' + (r.status === 'ok' ? r.result : ''));
 
     // Write all SPCC data (curves + white reference spectrum) to temp file
-    // PJSR names alone don't load curve data — must set both name AND data
+    // PJSR names alone don't load curve data â€” must set both name AND data
     const spccData = {
       whiteRef: WHITE_REF_AVG_SPIRAL,
       red: curveToCSV(ASTRONOMIK_R),
@@ -1692,10 +1692,11 @@ async function run() {
       blue: curveToCSV(ASTRONOMIK_B),
       qe: curveToCSV(SONY_IMX411_QE)
     };
-    fs.writeFileSync('/tmp/spcc-curves.json', JSON.stringify(spccData));
+    const spccDataPath = path.join(os.tmpdir(), 'spcc-curves.json');
+    fs.writeFileSync(spccDataPath, JSON.stringify(spccData));
 
     r = await pjsr(`
-      var json = File.readLines('/tmp/spcc-curves.json').join('');
+      var json = File.readLines('${spccDataPath.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}').join('');
       var c = JSON.parse(json);
       var P = new SpectrophotometricColorCalibration;
       P.applyCalibration = true;
@@ -1733,9 +1734,9 @@ async function run() {
       ret ? 'SPCC applied successfully' : 'SPCC_FAILED';
     `);
     if (r.status === 'error') {
-      log('  WARN: SPCC failed (exception) — ' + r.error.message);
+      log('  WARN: SPCC failed (exception) â€” ' + r.error.message);
     } else if (r.result === 'SPCC_FAILED') {
-      log('  WARN: SPCC returned false — calibration not applied (check WCS/metadata)');
+      log('  WARN: SPCC returned false â€” calibration not applied (check WCS/metadata)');
     } else {
       log('  Done. ' + r.result);
     }
@@ -1759,7 +1760,7 @@ async function run() {
   }
 
   if (lOnlyMode && isEnabled('scnr')) {
-    log('  SCNR (SKIPPED — L-only mode)');
+    log('  SCNR (SKIPPED â€” L-only mode)');
   } else if (isEnabled('scnr') && !shouldSkip('scnr')) {
     await maybeCheckpoint('scnr');
     const scnrP = P('scnr');
@@ -1773,7 +1774,7 @@ async function run() {
   }
 
   // ==== PHASE 4b: EDGE CROP (deferred from Phase 1 to preserve WCS for SPCC) ====
-  // Skip on restart — checkpoint images are already cropped
+  // Skip on restart â€” checkpoint images are already cropped
   const cropEdge = P('combine_rgb').cropEdge ?? 0;
   if (cropEdge > 0 && !RESTART_FROM) {
     log(`\n==== PHASE 4b: EDGE CROP (${cropEdge}px from each edge) ====`);
@@ -1856,10 +1857,10 @@ async function run() {
 
   // ==== PHASE 7b+c: STAR PROCESSING BRANCH ====
   // Two methods available via star_stretch.params.starMethod:
-  //   "linear" (Seti method) — keep linear stars, clip bg, stretch with MTF iterations, saturate
+  //   "linear" (Seti method) â€” keep linear stars, clip bg, stretch with MTF iterations, saturate
   //     Produces tight, point-like stars. Inspired by Seti Astro star stretch script.
   //     Reference: https://www.setiastro.com (Bill Blanshan / Seti Astro)
-  //   "nonlinear" (default) — close linear stars, re-extract from stretched data with SXT unscreen
+  //   "nonlinear" (default) â€” close linear stars, re-extract from stretched data with SXT unscreen
   //     Produces natural display-range stars but can be slightly bloated.
   const starMethod = (P('star_stretch').starMethod || 'nonlinear').toLowerCase();
   if (starsId && isEnabled('star_stretch') && !shouldSkip('star_stretch')) {
@@ -1888,7 +1889,7 @@ async function run() {
       `);
       log('  ' + (r.status === 'error' ? 'WARN: ' + r.error.message : r.result));
 
-      // Step 2: Seti star stretch — MTF via PixelMath, N iterations
+      // Step 2: Seti star stretch â€” MTF via PixelMath, N iterations
       // MTF(m, x) = (1-m)*x / ((1-2*m)*x + m)
       // This progressively lifts faint stars while constraining bright ones.
       const a = (1 - setiMidtone).toFixed(6);
@@ -1936,12 +1937,12 @@ async function run() {
       delete liveImages.stars;
     }
   } else if (starsId && shouldSkip('star_stretch')) {
-    // Resuming from checkpoint — stars already processed, just track them
+    // Resuming from checkpoint â€” stars already processed, just track them
     liveImages.stars = starsId;
-    log('\n==== PHASE 7b: LINEAR STAR PROCESSING (RESTART SKIP — stars already processed) ====');
+    log('\n==== PHASE 7b: LINEAR STAR PROCESSING (RESTART SKIP â€” stars already processed) ====');
   }
 
-  // ==== PHASE 7c1: Ha GRADIENT CORRECTION (Ha branch — linear) ====
+  // ==== PHASE 7c1: Ha GRADIENT CORRECTION (Ha branch â€” linear) ====
   if (isEnabled('ha_gc') && !shouldSkip('ha_gc')) {
     await maybeCheckpoint('ha_gc');
     const haGcP = P('ha_gc');
@@ -1956,7 +1957,7 @@ async function run() {
     log('\n==== PHASE 7c1: Ha GC (SKIPPED) ====');
   }
 
-  // ==== PHASE 7c2: Ha BXT CORRECT (Ha branch — optical correction only, linear) ====
+  // ==== PHASE 7c2: Ha BXT CORRECT (Ha branch â€” optical correction only, linear) ====
   if (isEnabled('ha_bxt_correct') && !shouldSkip('ha_bxt_correct')) {
     await maybeCheckpoint('ha_bxt_correct');
     const haBxtCP = P('ha_bxt_correct');
@@ -1975,7 +1976,7 @@ async function run() {
     log('\n==== PHASE 7c2: Ha BXT correct (SKIPPED) ====');
   }
 
-  // ==== PHASE 7c3: Ha NXT LINEAR (Ha branch — denoise linear data) ====
+  // ==== PHASE 7c3: Ha NXT LINEAR (Ha branch â€” denoise linear data) ====
   if (isEnabled('ha_nxt_linear') && !shouldSkip('ha_nxt_linear')) {
     await maybeCheckpoint('ha_nxt_linear');
     const haNxtLP = P('ha_nxt_linear');
@@ -1990,7 +1991,7 @@ async function run() {
     log('\n==== PHASE 7c3: Ha NXT linear (SKIPPED) ====');
   }
 
-  // ==== PHASE 7c4: Ha BXT SHARPEN (Ha branch — sharpening, linear) ====
+  // ==== PHASE 7c4: Ha BXT SHARPEN (Ha branch â€” sharpening, linear) ====
   if (isEnabled('ha_bxt_sharpen') && !shouldSkip('ha_bxt_sharpen')) {
     await maybeCheckpoint('ha_bxt_sharpen');
     const haBxtSP = P('ha_bxt_sharpen');
@@ -2009,7 +2010,7 @@ async function run() {
     log('\n==== PHASE 7c4: Ha BXT sharpen (SKIPPED) ====');
   }
 
-  // ==== PHASE 7d: Ha SXT (Ha branch — star removal from linear Ha) ====
+  // ==== PHASE 7d: Ha SXT (Ha branch â€” star removal from linear Ha) ====
   if (isEnabled('ha_sxt') && !shouldSkip('ha_sxt')) {
     await maybeCheckpoint('ha_sxt');
     const haSxtP = P('ha_sxt');
@@ -2032,7 +2033,7 @@ async function run() {
     log('\n==== PHASE 7d: Ha SXT (SKIPPED) ====');
   }
 
-  // ==== PHASE 7e: Ha STRETCH (Ha branch — stretch linear Ha) ====
+  // ==== PHASE 7e: Ha STRETCH (Ha branch â€” stretch linear Ha) ====
   if (isEnabled('ha_stretch') && !shouldSkip('ha_stretch')) {
     await maybeCheckpoint('ha_stretch');
     const haStrP = P('ha_stretch');
@@ -2059,7 +2060,7 @@ async function run() {
     log('\n==== PHASE 7e: Ha STRETCH (SKIPPED) ====');
   }
 
-  // ==== PHASE 7e1: Ha NXT (Ha branch — denoise after stretch) ====
+  // ==== PHASE 7e1: Ha NXT (Ha branch â€” denoise after stretch) ====
   if (isEnabled('ha_nxt') && !shouldSkip('ha_nxt')) {
     await maybeCheckpoint('ha_nxt');
     const haNxtP = P('ha_nxt');
@@ -2074,7 +2075,7 @@ async function run() {
     log('\n==== PHASE 7e1: Ha NXT (SKIPPED) ====');
   }
 
-  // ==== PHASE 7d2: L BXT CORRECT (Lum branch — PSF correction on linear L) ====
+  // ==== PHASE 7d2: L BXT CORRECT (Lum branch â€” PSF correction on linear L) ====
   if (isEnabled('l_bxt_correct') && !shouldSkip('l_bxt_correct')) {
     const lBxtCP = P('l_bxt_correct');
     log('\n==== PHASE 7d2: L BXT CORRECT (linear) ====');
@@ -2090,7 +2091,7 @@ async function run() {
     log('\n==== PHASE 7d2: L BXT CORRECT (SKIPPED) ====');
   }
 
-  // ==== PHASE 7d3: L NXT LINEAR (Lum branch — denoise on linear L) ====
+  // ==== PHASE 7d3: L NXT LINEAR (Lum branch â€” denoise on linear L) ====
   if (isEnabled('l_nxt_linear') && !shouldSkip('l_nxt_linear')) {
     const lNxtLP = P('l_nxt_linear');
     log(`\n==== PHASE 7d3: L NXT LINEAR (denoise=${lNxtLP.denoise ?? 0.25}, detail=${lNxtLP.detail ?? 0.15}) ====`);
@@ -2105,7 +2106,7 @@ async function run() {
     log('\n==== PHASE 7d3: L NXT LINEAR (SKIPPED) ====');
   }
 
-  // ==== PHASE 7d4: L BXT SHARPEN (Lum branch — sharpening on linear L) ====
+  // ==== PHASE 7d4: L BXT SHARPEN (Lum branch â€” sharpening on linear L) ====
   if (isEnabled('l_bxt_sharpen') && !shouldSkip('l_bxt_sharpen')) {
     const lBxtSP = P('l_bxt_sharpen');
     log('\n==== PHASE 7d4: L BXT SHARPEN (linear) ====');
@@ -2121,9 +2122,9 @@ async function run() {
     log('\n==== PHASE 7d4: L BXT SHARPEN (SKIPPED) ====');
   }
 
-  // ==== PHASE 7e2: L SXT (Lum branch — star removal from linear L) ====
+  // ==== PHASE 7e2: L SXT (Lum branch â€” star removal from linear L) ====
   if (lOnlyMode && isEnabled('l_sxt')) {
-    log('\n==== PHASE 7e2: L SXT (SKIPPED — L-only mode, no separate L branch) ====');
+    log('\n==== PHASE 7e2: L SXT (SKIPPED â€” L-only mode, no separate L branch) ====');
   } else if (isEnabled('l_sxt') && !shouldSkip('l_sxt')) {
     await maybeCheckpoint('l_sxt');
     const lSxtP = P('l_sxt');
@@ -2148,7 +2149,7 @@ async function run() {
 
   // ==== PHASE 7f: L STRETCH (Lum branch) ====
   // stretchMethod: "ht+ghs" (default) = HT auto-stretch then GHS refinement
-  //                "ghs" = GHS-only from linear (no HT — preserves highlights)
+  //                "ghs" = GHS-only from linear (no HT â€” preserves highlights)
   if (isEnabled('l_stretch') && !shouldSkip('l_stretch')) {
     await maybeCheckpoint('l_stretch');
     const lStrP = P('l_stretch');
@@ -2161,7 +2162,7 @@ async function run() {
       //   - GHS preserves cores but crushes IFN against background
       //   - Auto-stretch reveals IFN but clips cores to 1.0
       // Solution: stretch linear L twice, blend using a luminance mask.
-      //   1. Clone L_work → L_gentle: auto-stretch with high targetBg (gentle, galaxies intact)
+      //   1. Clone L_work â†’ L_gentle: auto-stretch with high targetBg (gentle, galaxies intact)
       //   2. L_work: auto-stretch with low targetBg (aggressive, IFN visible, cores clipped)
       //   3. Luminance mask from L_gentle (galaxies white, background black)
       //   4. Blend: L_work = L_gentle * mask + L_work * (1-mask)
@@ -2208,7 +2209,7 @@ async function run() {
         await savePreview(hdrMaskId, 'mask_l_hdr');
       }
 
-      // Step 5: Blend — where mask is white (galaxies), use L_gentle; where black (bg/IFN), use L_work
+      // Step 5: Blend â€” where mask is white (galaxies), use L_gentle; where black (bg/IFN), use L_work
       log('  Blending: galaxies from gentle, IFN from aggressive...');
       if (hdrMaskId) {
         r = await pjsr(`
@@ -2222,7 +2223,7 @@ async function run() {
         `);
         log('  ' + (r.status === 'error' ? 'WARN: ' + r.error.message : 'Blended.'));
       } else {
-        log('  WARN: No mask created — using aggressive stretch only');
+        log('  WARN: No mask created â€” using aggressive stretch only');
       }
 
       // Cleanup
@@ -2248,13 +2249,13 @@ async function run() {
       await savePreview('L_work', 'l_stretch');
     } else if (stretchMethod === 'ghs') {
       // GHS-from-linear: 3-phase approach (friend's APOD method)
-      // Phase 1: SP at shadows — lift faint signal, background to ~0.15-0.23
-      // Phase 2: SP at midtones — stretch midrange, LP protects phase 1
-      // Phase 3: SP at highlights — stretch bright end, LP protects phase 1+2
+      // Phase 1: SP at shadows â€” lift faint signal, background to ~0.15-0.23
+      // Phase 2: SP at midtones â€” stretch midrange, LP protects phase 1
+      // Phase 3: SP at highlights â€” stretch bright end, LP protects phase 1+2
       // Then: highlight compression passes to tame galaxy cores
       const st0 = await getStats('L_work');
       log(`    Linear stats: median=${st0.median.toFixed(6)} (${Math.round(st0.median*65535)} ADU), MAD=${st0.mad.toFixed(6)}, max=${(st0.max ?? 0).toFixed(4)}`);
-      // NO black clip for pure GHS mode — SP should sit at the natural background level
+      // NO black clip for pure GHS mode â€” SP should sit at the natural background level
       // (the median ~0.003). Clipping would push median to ~0.00007 and defeat the GHS sweep.
       // LP=0 in phase 1 handles shadows naturally.
       // Apply GHS passes sequentially
@@ -2277,7 +2278,7 @@ async function run() {
         await savePreview('L_work', `l_ghs_pass${i+1}`);
       }
     } else {
-      // Hybrid: optional pre-GHS on linear → HT auto-stretch → post-GHS refinement
+      // Hybrid: optional pre-GHS on linear â†’ HT auto-stretch â†’ post-GHS refinement
       // Pre-GHS compresses highlights on linear data so HT won't clip galaxy cores
       const preGhsPasses = lStrP.preGhsPasses || [];
       if (preGhsPasses.length > 0) {
@@ -2339,7 +2340,7 @@ async function run() {
     log('\n==== PHASE 7g: L NXT (SKIPPED) ====');
   }
 
-  // ==== PHASE 7h: L BXT (Lum branch — disabled by default) ====
+  // ==== PHASE 7h: L BXT (Lum branch â€” disabled by default) ====
   if (isEnabled('l_bxt') && !shouldSkip('l_bxt')) {
     await maybeCheckpoint('l_bxt');
     const lBxtP = P('l_bxt');
@@ -2356,7 +2357,7 @@ async function run() {
     log('\n==== PHASE 7h: L BXT (SKIPPED) ====');
   }
 
-  // ==== PHASE 7h2: L LHE (Lum branch — local contrast enhancement before HDRMT) ====
+  // ==== PHASE 7h2: L LHE (Lum branch â€” local contrast enhancement before HDRMT) ====
   if (isEnabled('l_lhe') && !shouldSkip('l_lhe')) {
     const lLheP = P('l_lhe');
     const lLheRadius = lLheP.kernelRadius ?? 64;
@@ -2391,7 +2392,7 @@ async function run() {
     log('\n==== PHASE 7h2: L LHE (SKIPPED) ====');
   }
 
-  // ==== PHASE 7i: L HDRMT (Lum branch — galaxy detail in L before LRGB combine) ====
+  // ==== PHASE 7i: L HDRMT (Lum branch â€” galaxy detail in L before LRGB combine) ====
   if (isEnabled('l_hdrmt') && !shouldSkip('l_hdrmt')) {
     const lHdrmtP = P('l_hdrmt');
     const lNLayers = lHdrmtP.numberOfLayers ?? 6;
@@ -2435,7 +2436,7 @@ async function run() {
     log('\n==== PHASE 7i: L HDRMT (SKIPPED) ====');
   }
 
-  // ==== PHASE 7j: L NXT FINAL (Lum branch — clean up noise from LHE/HDRMT) ====
+  // ==== PHASE 7j: L NXT FINAL (Lum branch â€” clean up noise from LHE/HDRMT) ====
   if (isEnabled('l_nxt_final') && !shouldSkip('l_nxt_final')) {
     const lNxtFP = P('l_nxt_final');
     log(`\n==== PHASE 7j: L NXT FINAL (denoise=${lNxtFP.denoise ?? 0.30}, detail=${lNxtFP.detail ?? 0.15}) ====`);
@@ -2453,7 +2454,7 @@ async function run() {
 
   // ==== PHASE 8: STRETCH ====
   // stretchMethod: "ht+ghs" (default) = HT auto-stretch then GHS refinement
-  //                "ghs" = GHS-only from linear (no HT — preserves highlights)
+  //                "ghs" = GHS-only from linear (no HT â€” preserves highlights)
   let mainHT = null;
   if (isEnabled('stretch') && !shouldSkip('stretch')) {
     await maybeCheckpoint('stretch');
@@ -2477,7 +2478,7 @@ async function run() {
       });
     } else if (stretchMethod === 'ghs') {
       // GHS-from-linear: same 3-phase approach as validated on L channel
-      // useSingleExpression=true in ghsCode applies identically to all RGB channels → colour-preserving
+      // useSingleExpression=true in ghsCode applies identically to all RGB channels â†’ colour-preserving
       const st0 = await getStats(targetName);
       log(`    Linear stats: median=${st0.median.toFixed(6)} (${Math.round(st0.median*65535)} ADU), MAD=${st0.mad.toFixed(6)}, max=${(st0.max ?? 0).toFixed(4)}`);
       const rgbGhsPasses = strP.ghsPasses || [];
@@ -2518,7 +2519,7 @@ async function run() {
         }
       }
     }
-    // 8c: Background neutralization — equalize per-channel shadows (RGB only)
+    // 8c: Background neutralization â€” equalize per-channel shadows (RGB only)
     if (strP.neutralizeBg !== false && !lOnlyMode) {
       log('  8c: Background neutralization...');
       const bgR = await pjsr(`
@@ -2542,7 +2543,7 @@ async function run() {
           const clipR = strength * (shadows[0] - minS);
           const clipG = strength * (shadows[1] - minS);
           const clipB = strength * (shadows[2] - minS);
-          log(`    Shadows R=${shadows[0].toFixed(4)} G=${shadows[1].toFixed(4)} B=${shadows[2].toFixed(4)} → clip R-${clipR.toFixed(4)} G-${clipG.toFixed(4)} B-${clipB.toFixed(4)}`);
+          log(`    Shadows R=${shadows[0].toFixed(4)} G=${shadows[1].toFixed(4)} B=${shadows[2].toFixed(4)} â†’ clip R-${clipR.toFixed(4)} G-${clipG.toFixed(4)} B-${clipB.toFixed(4)}`);
           if (clipR > 0.001 || clipG > 0.001 || clipB > 0.001) {
             await pjsr(`
               var P = new PixelMath;
@@ -2568,10 +2569,10 @@ async function run() {
 
   // ==== PHASE 8b: NON-LINEAR STAR EXTRACTION ====
   // Extract stars from stretched data using SXT with unscreen.
-  // Stars are at display brightness — no Seti stretch needed, no bloated halos.
+  // Stars are at display brightness â€” no Seti stretch needed, no bloated halos.
   // SKIP if starMethod=linear (stars were already processed in Phase 7b).
   if (starMethod === 'linear' && starsId) {
-    log('\n==== PHASE 8b: NON-LINEAR STAR EXTRACTION (SKIPPED — using linear Seti method) ====');
+    log('\n==== PHASE 8b: NON-LINEAR STAR EXTRACTION (SKIPPED â€” using linear Seti method) ====');
   } else if (isEnabled('star_stretch') && isEnabled('sxt') && mainHT && !shouldSkip('star_stretch')) {
     const checkpointFile = path.join(CHECKPOINT_DIR, 'checkpoint_sxt_main.xisf');
     if (fs.existsSync(checkpointFile)) {
@@ -2667,7 +2668,7 @@ async function run() {
     log('\n==== PHASE 9: NXT pass 2 (SKIPPED) ====');
   }
 
-  // ==== PHASE 9a: POST-STRETCH GRADIENT CORRECTION (optional — removes residual gradients visible after stretch) ====
+  // ==== PHASE 9a: POST-STRETCH GRADIENT CORRECTION (optional â€” removes residual gradients visible after stretch) ====
   if (isEnabled('gc_post') && !shouldSkip('gc_post')) {
     const gcPostP = P('gc_post');
     const gcPostMethod = gcPostP.method || 'auto';
@@ -2706,7 +2707,7 @@ async function run() {
         await closeImage('gc_post_backup');
         log(`  Applied ${winner.name}.`);
       } else {
-        log(`  === No improvement over baseline (best=${winner.score.toFixed(6)} vs baseline=${baseline.score.toFixed(6)}) — skipping ===`);
+        log(`  === No improvement over baseline (best=${winner.score.toFixed(6)} vs baseline=${baseline.score.toFixed(6)}) â€” skipping ===`);
         await restoreFromClone(targetName, 'gc_post_backup');
         await closeImage('gc_post_backup');
       }
@@ -2726,7 +2727,7 @@ async function run() {
     log('\n==== PHASE 9a: POST-STRETCH GC (SKIPPED) ====');
   }
 
-  // ==== PHASE 9b: POST-STRETCH SCNR (optional — green removal after stretch) ====
+  // ==== PHASE 9b: POST-STRETCH SCNR (optional â€” green removal after stretch) ====
   if (isEnabled('scnr_post') && !shouldSkip('scnr_post')) {
     const scnrPostP = P('scnr_post');
     const scnrPostAmt = scnrPostP.amount ?? 0.50;
@@ -2842,14 +2843,14 @@ async function run() {
       }
     }
 
-    // Part 1: Ha into R channel (skip if lumOnly — preserves original RGB colors entirely)
+    // Part 1: Ha into R channel (skip if lumOnly â€” preserves original RGB colors entirely)
     if (method !== 'lumOnly' && strength > 0) {
       let rExpr;
       const brightLimit = haP.haBrightnessLimit ?? 1.0; // 1.0 = no limit
       if (method === 'blend') {
         rExpr = `$T*(1-${strength})+Ha_work*${strength}`;
       } else {
-        // Conditional — injects Ha where it exceeds threshold*R (lower threshold catches more filaments)
+        // Conditional â€” injects Ha where it exceeds threshold*R (lower threshold catches more filaments)
         const tf = haP.haThreshold ?? 0.5;
         if (brightLimit < 1.0) {
           // Ramp down injection in bright areas: full below limit, linearly fades to 0 at pixel=1.0
@@ -2885,7 +2886,7 @@ async function run() {
       log('  Lum boost: ' + (r.status === 'error' ? 'WARN: ' + r.error.message : 'Done.'));
     }
 
-    // Part 3: Ha detail layer — adds high-frequency Ha structure to ALL channels
+    // Part 3: Ha detail layer â€” adds high-frequency Ha structure to ALL channels
     // This preserves color balance while enhancing filamentary detail
     const detailStr = haP.detailLayer ?? 0;
     if (detailStr > 0) {
@@ -2952,7 +2953,7 @@ async function run() {
       const allImgs = await listImages();
       const lCandidate = allImgs.find(i => i.id.indexOf('checkpoint') >= 0 && i.id.indexOf('lum') >= 0);
       if (lCandidate) {
-        log(`  WARNING: L_work not found, found ${lCandidate.id} — renaming back to L_work`);
+        log(`  WARNING: L_work not found, found ${lCandidate.id} â€” renaming back to L_work`);
         await pjsr(`var w = ImageWindow.windowById('${lCandidate.id}'); if (!w.isNull) w.mainView.id = 'L_work';`);
         liveImages.lum = 'L_work';
       } else {
@@ -2963,11 +2964,11 @@ async function run() {
     const lrgbLightness = lrgbP.lightness ?? 0.50;
     const lrgbSaturation = lrgbP.saturation ?? 0.50;
 
-    // LinearFit L to RGB luminance — match L background/histogram to RGB before combining.
+    // LinearFit L to RGB luminance â€” match L background/histogram to RGB before combining.
     // Without this, L's brighter background (e.g. 0.297 vs RGB 0.189) creates a "veil" effect.
-    // skipLinearFit: when true, L keeps its native brightness — preserves faint structures like IFN
+    // skipLinearFit: when true, L keeps its native brightness â€” preserves faint structures like IFN
     if (lrgbP.skipLinearFit) {
-      log('  LinearFit: SKIPPED (skipLinearFit=true — L keeps native brightness)');
+      log('  LinearFit: SKIPPED (skipLinearFit=true â€” L keeps native brightness)');
       const lStats = await getStats('L_work');
       const rgbStats = await getStats(targetName);
       log(`  L_median=${lStats.median.toFixed(4)} RGB_median=${rgbStats.median.toFixed(4)}`);
@@ -3016,7 +3017,7 @@ async function run() {
     `);
     const lrgbOut = r.outputs?.consoleOutput?.trim() || '';
     if (r.status === 'error' || lrgbOut.includes('LRGB_FAILED')) {
-      log('  WARNING: LRGBCombination failed — using PixelMath luminance transfer fallback');
+      log('  WARNING: LRGBCombination failed â€” using PixelMath luminance transfer fallback');
       // PixelMath fallback: transfer luminance from L_work to RGB via CIE Y ratio scaling
       const Y = `(0.2126*${targetName}[0]+0.7152*${targetName}[1]+0.0722*${targetName}[2])`;
       const Yblend = `(${Y}*(1-${lrgbLightness})+L_work*${lrgbLightness})`;
@@ -3044,7 +3045,7 @@ async function run() {
         // MTF(m, x) = (m-1)*x / ((2m-1)*x - m), we want MTF(m, med) = tgt
         // Solving: m = med*(tgt-1) / (2*tgt*med - tgt - med)
         const m = med * (tgt - 1) / (2 * tgt * med - tgt - med);
-        log(`  Auto-histogram: median=${med.toFixed(4)} → target=${tgt} (midtone=${m.toFixed(4)})`);
+        log(`  Auto-histogram: median=${med.toFixed(4)} â†’ target=${tgt} (midtone=${m.toFixed(4)})`);
         const htExpr = `(${n(m - 1)}*$T)/((${n(2*m - 1)})*$T+(${n(-m)}))`;
         const htR = await pjsr(`
           var P = new PixelMath; P.expression = '${htExpr}'; P.useSingleExpression = true;
@@ -3058,7 +3059,7 @@ async function run() {
         log(`  Auto-histogram: median=${med.toFixed(4)} already below target=${tgt}, skipped`);
       }
     }
-    // Close L_work — no longer needed after LRGB combine (frees ~90MB + undo history)
+    // Close L_work â€” no longer needed after LRGB combine (frees ~90MB + undo history)
     await closeLiveImage('lum');
     // Purge undo history on main image to free memory before mask-heavy phases
     await purgeUndoHistory(targetName);
@@ -3068,7 +3069,7 @@ async function run() {
     log('\n==== PHASE 11e: LRGB COMBINE (SKIPPED) ====');
   }
 
-  // ==== PHASE 11e2: SHADOW LIFT (IFN — targeted lightness curve to reveal faint structures) ====
+  // ==== PHASE 11e2: SHADOW LIFT (IFN â€” targeted lightness curve to reveal faint structures) ====
   if (isEnabled('shadow_lift') && !shouldSkip('shadow_lift')) {
     const slP = P('shadow_lift');
     const slCurve = slP.lightnessCurve || [[0,0],[0.15,0.18],[0.50,0.50],[1,1]];
@@ -3087,7 +3088,7 @@ async function run() {
     await savePreview(targetName, 'shadow_lift');
   }
 
-  // ==== PHASE 11e3: LHE LARGE (structural tonal separation — arm vs interarm) ====
+  // ==== PHASE 11e3: LHE LARGE (structural tonal separation â€” arm vs interarm) ====
   if (isEnabled('lhe_large') && !shouldSkip('lhe_large')) {
     const lheLgP = P('lhe_large');
     const radiusLg = lheLgP.radius ?? 128;
@@ -3126,7 +3127,7 @@ async function run() {
     log('\n==== PHASE 11e3: LHE LARGE (SKIPPED) ====');
   }
 
-  // ==== PHASE 11f: LHE (Local Histogram Equalization — tonal separation) ====
+  // ==== PHASE 11f: LHE (Local Histogram Equalization â€” tonal separation) ====
   if (isEnabled('lhe') && !shouldSkip('lhe')) {
     const lheP = P('lhe');
     const radius = lheP.radius ?? 64;
@@ -3135,7 +3136,7 @@ async function run() {
     log(`\n==== PHASE 11f: LHE (radius=${radius}, amount=${amount}, slopeLimit=${slopeLimit}) ====`);
 
     // Create nebula mask from Ha (protects background, targets nebula structure)
-    // Ha_work is still open (starless, stretched Ha) — perfect mask source
+    // Ha_work is still open (starless, stretched Ha) â€” perfect mask source
     let lheMaskId = null;
     const haStillOpen = await pjsr(`ImageWindow.windowById('Ha_work').isNull ? 'no' : 'yes';`);
     if (haStillOpen.outputs?.consoleOutput?.trim() === 'yes') {
@@ -3257,7 +3258,7 @@ async function run() {
     log('\n==== PHASE 11h: HDRMT (SKIPPED) ====');
   }
 
-  // ==== PHASE 11h2: HDRMT FINE (fine-scale core detail — 3 layers, 1 iteration) ====
+  // ==== PHASE 11h2: HDRMT FINE (fine-scale core detail â€” 3 layers, 1 iteration) ====
   if (isEnabled('hdrmt_fine') && !shouldSkip('hdrmt_fine')) {
     const hdrmtFP = P('hdrmt_fine');
     const nLayersF = hdrmtFP.numberOfLayers ?? 3;
@@ -3303,7 +3304,7 @@ async function run() {
   }
 
   // ==== PHASE 11h3: VEIL ENHANCEMENT (mask subtraction technique) ====
-  // Creates two masks — full nebula (captures faint veil) and bright core —
+  // Creates two masks â€” full nebula (captures faint veil) and bright core â€”
   // subtracts core from full to isolate the faint outer envelope, then boosts brightness
   // and saturation through that mask. Supports Ha-based masking (maskSource: "ha")
   // for targets where the faint veil is primarily Ha emission (e.g., M27 butterfly wings).
@@ -3330,10 +3331,10 @@ async function run() {
       if (haCheck.outputs?.consoleOutput?.trim() === 'yes') {
         maskSourceView = 'Ha_work';
       } else {
-        log(`\n==== PHASE 11h3: VEIL ENHANCEMENT (Ha_work not available — falling back to luminance) ====`);
+        log(`\n==== PHASE 11h3: VEIL ENHANCEMENT (Ha_work not available â€” falling back to luminance) ====`);
       }
     }
-    log(`\n==== PHASE 11h3: VEIL ENHANCEMENT (source=${maskSourceView === 'Ha_work' ? 'Ha' : 'lum'}, fullClip=${fullClipLow}, coreClip=${coreClipLow}, fullBlur=${fullMaskBlur}, coreBlur=${coreMaskBlur}, binarize=${binarize}, haRed=${haRedBoost}, lum×${lightnessBoost}, sat×${satBoost}) ====`);
+    log(`\n==== PHASE 11h3: VEIL ENHANCEMENT (source=${maskSourceView === 'Ha_work' ? 'Ha' : 'lum'}, fullClip=${fullClipLow}, coreClip=${coreClipLow}, fullBlur=${fullMaskBlur}, coreBlur=${coreMaskBlur}, binarize=${binarize}, haRed=${haRedBoost}, lumÃ—${lightnessBoost}, satÃ—${satBoost}) ====`);
 
     // ---- Create veil mask (binary or continuous) ----
     let veilMaskId = null;
@@ -3341,7 +3342,7 @@ async function run() {
     if (binarize) {
       // BINARY MASK APPROACH: Create masks directly from background-subtracted Ha_work.
       // fullMaskClipLow/coreMaskClipLow = signal ABOVE background (median) for each threshold.
-      // This avoids clipLow rescaling issues — background becomes exactly 0.
+      // This avoids clipLow rescaling issues â€” background becomes exactly 0.
       const dimR = await pjsr(`
         var srcW = ImageWindow.windowById('${maskSourceView}');
         if (srcW.isNull) throw new Error('Source not found: ${maskSourceView}');
@@ -3352,7 +3353,7 @@ async function run() {
       const haMed = dims.med;
       log('  Ha_work median (background): ' + haMed.toFixed(4));
 
-      // Step 1: Binary full mask — subtract bg → blur (smooth noise) → binarize at threshold
+      // Step 1: Binary full mask â€” subtract bg â†’ blur (smooth noise) â†’ binarize at threshold
       // Order matters: blur AFTER subtract kills per-pixel noise while preserving coherent nebula signal
       const fullMaskId = 'mask_veil_full';
       r = await pjsr(`
@@ -3380,10 +3381,10 @@ async function run() {
         var img = mw.mainView.image;
         'full binary: max=' + img.maximum().toFixed(4) + ' median=' + img.median().toFixed(4);
       `);
-      log('  Full mask (bg-sub → blur=' + fullMaskBlur + ' → threshold=' + fullClipLow + '): ' + (r.outputs?.consoleOutput || r.error?.message || 'Done.'));
+      log('  Full mask (bg-sub â†’ blur=' + fullMaskBlur + ' â†’ threshold=' + fullClipLow + '): ' + (r.outputs?.consoleOutput || r.error?.message || 'Done.'));
       await savePreview(fullMaskId, 'mask_veil_full_binary');
 
-      // Step 2: Binary core mask — same approach with higher threshold
+      // Step 2: Binary core mask â€” same approach with higher threshold
       const coreMaskId = 'mask_veil_core';
       r = await pjsr(`
         var old = ImageWindow.windowById('${coreMaskId}');
@@ -3407,10 +3408,10 @@ async function run() {
         var img = mw.mainView.image;
         'core binary: max=' + img.maximum().toFixed(4) + ' median=' + img.median().toFixed(4);
       `);
-      log('  Core mask (bg-sub → blur=' + coreMaskBlur + ' → threshold=' + coreClipLow + '): ' + (r.outputs?.consoleOutput || r.error?.message || 'Done.'));
+      log('  Core mask (bg-sub â†’ blur=' + coreMaskBlur + ' â†’ threshold=' + coreClipLow + '): ' + (r.outputs?.consoleOutput || r.error?.message || 'Done.'));
       await savePreview(coreMaskId, 'mask_veil_core_binary');
 
-      // Step 3: Subtract binary core from binary full → extensions only
+      // Step 3: Subtract binary core from binary full â†’ extensions only
       r = await pjsr(`
         var fullW = ImageWindow.windowById('${fullMaskId}');
         var PM = new PixelMath;
@@ -3447,7 +3448,7 @@ async function run() {
       await savePreview(veilMaskId, 'mask_veil');
 
     } else {
-      // CONTINUOUS MASK APPROACH: createLumMask → subtract → normalize
+      // CONTINUOUS MASK APPROACH: createLumMask â†’ subtract â†’ normalize
       const fullMaskId = await createLumMask(maskSourceView, 'mask_veil_full', fullMaskBlur, fullClipLow, maskGamma);
       const coreMaskId = await createLumMask(maskSourceView, 'mask_veil_core', coreMaskBlur, coreClipLow, maskGamma);
       if (fullMaskId && coreMaskId) {
@@ -3545,7 +3546,7 @@ async function run() {
           PM.truncate = true; PM.truncateLower = 0; PM.truncateUpper = 1;
           PM.executeOn(ImageWindow.windowById('${targetName}').mainView);
         `);
-        log('  Ha red injection (×' + haRedBoost + ' from ' + haSourceId + '): ' + (r.status === 'error' ? 'WARN: ' + r.error.message : 'Done.'));
+        log('  Ha red injection (Ã—' + haRedBoost + ' from ' + haSourceId + '): ' + (r.status === 'error' ? 'WARN: ' + r.error.message : 'Done.'));
 
         if (haBlurSigma > 0) {
           await pjsr(`var w = ImageWindow.windowById('Ha_blur'); if (!w.isNull) w.forceClose();`);
@@ -3567,7 +3568,7 @@ async function run() {
           PM.truncate = true; PM.truncateLower = 0; PM.truncateUpper = 1;
           PM.executeOn(ImageWindow.windowById('${targetName}').mainView);
         `);
-        log('  Lightness boost (×' + lightnessBoost + '): ' + (r.status === 'error' ? 'WARN: ' + r.error.message : 'Done.'));
+        log('  Lightness boost (Ã—' + lightnessBoost + '): ' + (r.status === 'error' ? 'WARN: ' + r.error.message : 'Done.'));
       }
 
       if (satBoost !== 1.0) {
@@ -3586,14 +3587,14 @@ async function run() {
           PM.truncate = true; PM.truncateLower = 0; PM.truncateUpper = 1;
           PM.executeOn(ImageWindow.windowById('${targetName}').mainView);
         `);
-        log('  Saturation boost (×' + satBoost + '): ' + (r.status === 'error' ? 'WARN: ' + r.error.message : 'Done.'));
+        log('  Saturation boost (Ã—' + satBoost + '): ' + (r.status === 'error' ? 'WARN: ' + r.error.message : 'Done.'));
       }
 
       await removeMask(targetName);
       await closeMask(veilMaskId);
       await savePreview(targetName, 'veil_enhance');
     } else {
-      log('  WARN: Could not create veil mask — skipping veil enhancement.');
+      log('  WARN: Could not create veil mask â€” skipping veil enhancement.');
     }
     await purgeUndoHistory(targetName);
     await checkMemory('veil_enhance');
@@ -3636,7 +3637,7 @@ async function run() {
     const chanBoost = curP.channelBoost;
     if (chanBoost) {
       const bR = chanBoost.R ?? 1.0, bG = chanBoost.G ?? 1.0, bB = chanBoost.B ?? 1.0;
-      log(`  Channel boost: R×${bR} G×${bG} B×${bB}...`);
+      log(`  Channel boost: RÃ—${bR} GÃ—${bG} BÃ—${bB}...`);
       await pjsr(`
         var P=new PixelMath;
         P.expression='$T*${bR}'; P.expression1='$T*${bG}'; P.expression2='$T*${bB}';
@@ -3663,7 +3664,7 @@ async function run() {
     const gbRescale = gbP.maskRescale ?? 3.0;
     log(`\n==== PHASE 12a0: GALAXY BRIGHTEN (gamma=${gbBoostGamma}, maskClip=${gbClipLow}, blur=${gbBlur}, rescale=${gbRescale}) ====`);
 
-    // Step 1: Create spatial mask — binary seed → huge blur → rescale amplification
+    // Step 1: Create spatial mask â€” binary seed â†’ huge blur â†’ rescale amplification
     const dimR2 = await pjsr(`
       var srcW = ImageWindow.windowById('${targetName}');
       var img = srcW.mainView.image;
@@ -3679,13 +3680,13 @@ async function run() {
       if (!old.isNull) old.forceClose();
       var mw = new ImageWindow(${dims2.w}, ${dims2.h}, 1, 32, true, false, 'mask_galaxy_bright');
       mw.show();
-      // Stage 1: Binary seed — bright pixels = 1, everything else = 0
+      // Stage 1: Binary seed â€” bright pixels = 1, everything else = 0
       var PM = new PixelMath;
       PM.expression = 'iif(${lumExpr2}<${gbClipLow},0,1)';
       PM.useSingleExpression = true;
       PM.createNewImage = false;
       PM.executeOn(mw.mainView);
-      // Stage 2: Large Gaussian blur — spreads seed spatially following galaxy shape
+      // Stage 2: Large Gaussian blur â€” spreads seed spatially following galaxy shape
       var C = new Convolution;
       C.mode = Convolution.prototype.Parametric;
       C.sigma = ${gbBlur};
@@ -3693,8 +3694,8 @@ async function run() {
       C.aspectRatio = 1;
       C.rotationAngle = 0;
       C.executeOn(mw.mainView);
-      // Stage 3: Rescale amplification — boosts mask so halo region gets meaningful values
-      // e.g. rescale=3: halo at 0.15 → 0.45, background at 0.02 → 0.06 (still negligible)
+      // Stage 3: Rescale amplification â€” boosts mask so halo region gets meaningful values
+      // e.g. rescale=3: halo at 0.15 â†’ 0.45, background at 0.02 â†’ 0.06 (still negligible)
       var PM2 = new PixelMath;
       PM2.expression = 'min(1, mask_galaxy_bright * ${gbRescale})';
       PM2.useSingleExpression = true;
@@ -3711,7 +3712,7 @@ async function run() {
     log(`  Pre: median=${preStats.median.toFixed(4)}`);
     const invGamma = (1.0 / gbBoostGamma).toFixed(6);
     log(`  Gamma: ${gbBoostGamma} (inv=${invGamma})`);
-    log(`  Example: pixel 0.10 → ${Math.pow(0.10, 1/gbBoostGamma).toFixed(3)}, 0.25 → ${Math.pow(0.25, 1/gbBoostGamma).toFixed(3)}, 0.50 → ${Math.pow(0.50, 1/gbBoostGamma).toFixed(3)}`);
+    log(`  Example: pixel 0.10 â†’ ${Math.pow(0.10, 1/gbBoostGamma).toFixed(3)}, 0.25 â†’ ${Math.pow(0.25, 1/gbBoostGamma).toFixed(3)}, 0.50 â†’ ${Math.pow(0.50, 1/gbBoostGamma).toFixed(3)}`);
 
     const Y = '(0.2126*$T[0]+0.7152*$T[1]+0.0722*$T[2])';
     const Ynew = `exp(${invGamma}*ln(max(${Y},0.00001)))`;
@@ -3746,7 +3747,7 @@ async function run() {
     log('\n==== PHASE 12a0: GALAXY BRIGHTEN (SKIPPED) ====');
   }
 
-  // ==== PHASE 12a: GALAXY SATURATION (masked — boosts color in bright structures only) ====
+  // ==== PHASE 12a: GALAXY SATURATION (masked â€” boosts color in bright structures only) ====
   if (isEnabled('galaxy_saturate') && !shouldSkip('galaxy_saturate')) {
     const gsP = P('galaxy_saturate');
     const gsClipLow = gsP.maskClipLow ?? 0.12;
@@ -3754,7 +3755,7 @@ async function run() {
     const gsSatCurve = gsP.saturationCurve || [[0,0],[0.50,0.70],[1,1]];
     log(`\n==== PHASE 12a: GALAXY SATURATION (masked, clipLow=${gsClipLow}) ====`);
 
-    // Create luminance mask — bright regions (galaxies) white, background black
+    // Create luminance mask â€” bright regions (galaxies) white, background black
     let gsMaskId = await createLumMask(targetName, 'mask_galaxy_sat', gsBlur, gsClipLow);
     if (gsMaskId) {
       await applyMask(targetName, gsMaskId, false); // white = galaxies = process
@@ -3786,9 +3787,9 @@ async function run() {
     const pinkBoost = hbP.pinkBoost ?? 1.0;
     const hbClipLow = hbP.maskClipLow ?? 0.10;
     const hbBlur = hbP.maskBlur ?? 8;
-    log(`\n==== PHASE 12a2: HUE-SELECTIVE SATURATION (blue×${blueBoost}, pink×${pinkBoost}) ====`);
+    log(`\n==== PHASE 12a2: HUE-SELECTIVE SATURATION (blueÃ—${blueBoost}, pinkÃ—${pinkBoost}) ====`);
 
-    // Create luminance mask (same as galaxy saturation — only process bright structures)
+    // Create luminance mask (same as galaxy saturation â€” only process bright structures)
     let hbMaskId = await createLumMask(targetName, 'mask_hue_boost', hbBlur, hbClipLow);
     if (hbMaskId) {
       await applyMask(targetName, hbMaskId, false);
@@ -3869,17 +3870,17 @@ async function run() {
 
   // ==== PHASE 12_oiii: OIII VEIL ENHANCEMENT (self-referencing starless mask) ====
   // Creates a mask from the CURRENT starless image's blue excess (B - max(R,G)).
-  // Since SXT already removed stars, any blue excess is real nebulosity — no star contamination.
-  // Then applies selective color shift (blue → green/teal for SHO palette) through the mask.
+  // Since SXT already removed stars, any blue excess is real nebulosity â€” no star contamination.
+  // Then applies selective color shift (blue â†’ green/teal for SHO palette) through the mask.
   if (isEnabled('oiii_enhance') && !shouldSkip('oiii_enhance')) {
     const oP = P('oiii_enhance');
-    const maskBlur = oP.maskBlur ?? 15;        // moderate blur for smooth edges (no heavy blur needed — starless!)
+    const maskBlur = oP.maskBlur ?? 15;        // moderate blur for smooth edges (no heavy blur needed â€” starless!)
     const maskClipLow = oP.maskClipLow ?? 0.01;
     const greenShift = oP.greenShift ?? 0.40;  // how much to shift G toward B level (0-1)
     const blueReduce = oP.blueReduce ?? 0.15;  // how much to reduce B (0-1)
     const satBoost = oP.satBoost ?? 1.30;       // saturation multiplier in masked region
     log(`\n==== PHASE 12_oiii: OIII VEIL ENHANCEMENT (greenShift=${greenShift}, blueReduce=${blueReduce}, sat=${satBoost}) ====`);
-    log(`  Mask source: ${targetName} (starless — no star contamination)`);
+    log(`  Mask source: ${targetName} (starless â€” no star contamination)`);
 
     {
       // Step 1: Create OIII veil mask from current starless target image
@@ -3892,9 +3893,9 @@ async function run() {
         // Step 2: Apply mask to target
         await applyMask(targetName, oiiiMaskId, false);
 
-        // Step 3: Color shift — blue toward green/teal (SHO palette style)
-        // G_new = G + greenShift * max(0, B - G)  → shift green toward blue level
-        // B_new = B * (1 - blueReduce)             → reduce blue intensity
+        // Step 3: Color shift â€” blue toward green/teal (SHO palette style)
+        // G_new = G + greenShift * max(0, B - G)  â†’ shift green toward blue level
+        // B_new = B * (1 - blueReduce)             â†’ reduce blue intensity
         // Then saturation boost: channel = lum + satBoost * (channel - lum)
         const lum = '(0.2126*$T[0]+0.7152*$T[1]+0.0722*$T[2])';
         // First pass: color shift
@@ -3922,7 +3923,7 @@ async function run() {
           const satR = `max(0,${lumAfter}+${satBoost.toFixed(4)}*($T[0]-${lumAfter}))`;
           const satG = `max(0,${lumAfter}+${satBoost.toFixed(4)}*($T[1]-${lumAfter}))`;
           const satB = `max(0,${lumAfter}+${satBoost.toFixed(4)}*($T[2]-${lumAfter}))`;
-          log(`  Saturation boost: ×${satBoost}`);
+          log(`  Saturation boost: Ã—${satBoost}`);
           r = await pjsr(`
             var PM = new PixelMath;
             PM.expression = '${satR}';
@@ -3957,7 +3958,7 @@ async function run() {
     const iterations = srP.iterations ?? 1;
     log(`\n==== PHASE 12b: STAR REDUCTION (threshold=${threshold}, erosion=${erosionSize}px, amount=${erosionAmount}) ====`);
 
-    // Step 1: Threshold — zero out faintest stars (where max channel < threshold)
+    // Step 1: Threshold â€” zero out faintest stars (where max channel < threshold)
     r = await pjsr(`
       var P = new PixelMath;
       P.expression = 'iif(max($T[0],$T[1],$T[2])<${threshold},0,$T)';
@@ -3967,7 +3968,7 @@ async function run() {
     `);
     log('  Threshold: ' + (r.status === 'error' ? 'WARN: ' + r.error.message : 'Done.'));
 
-    // Step 2: Morphological erosion — shrink remaining small stars
+    // Step 2: Morphological erosion â€” shrink remaining small stars
     if (erosionAmount > 0) {
       r = await pjsr(`
         var P = new MorphologicalTransformation;
@@ -4005,7 +4006,7 @@ async function run() {
       P.executeOn(ImageWindow.windowById('${targetName}').mainView);
     `);
     log('  ' + (r.status === 'error' ? 'WARN: ' + r.error.message : 'Done.'));
-    // Close stars image — no longer needed (frees ~300MB + undo history)
+    // Close stars image â€” no longer needed (frees ~300MB + undo history)
     await closeLiveImage('stars');
     await purgeUndoHistory(targetName);
     await savePreview(targetName, 'star_add');
@@ -4018,9 +4019,9 @@ async function run() {
 
   // ==== PHASE 14: SAVE & CLEANUP ====
   log('\n==== PHASE 14: SAVE & CLEANUP ====');
-  const outputDir = F.outputDir || '/tmp/pipeline-output';
+  const outputDir = F.outputDir || path.join(os.tmpdir(), 'pipeline-output');
   const suffix = lOnlyMode ? '_L' : (hasHa ? (hasL ? '_HaLRGB' : '_HaRGB') : (hasL ? '_LRGB' : '_RGB'));
-  // Extract iteration number from config name (e.g., "Iteration 22" → "22", "v10" → "10")
+  // Extract iteration number from config name (e.g., "Iteration 22" â†’ "22", "v10" â†’ "10")
   const iterMatch = (CFG.name || '').match(/(?:Iteration\s+|\bv)(\d+[a-z]?)/i);
   const iterNum = iterMatch ? iterMatch[1].padStart(2, '0') : null;
   // Primary output: iteration-numbered if available, otherwise timestamped
@@ -4029,7 +4030,7 @@ async function run() {
     : `${outputDir}/${targetName}${suffix}.xisf`;
   // Also save a "latest" symlink copy
   const latestPath = `${outputDir}/${targetName}${suffix}.xisf`;
-  var esc = s => s.replace(/'/g, "\\'");
+  var esc = s => s.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
   r = await pjsr(`
     var dir='${esc(outputDir)}';
     if(!File.directoryExists(dir)) File.createDirectory(dir,true);
